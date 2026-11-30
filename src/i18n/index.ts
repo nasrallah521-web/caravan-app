@@ -7,6 +7,7 @@ import { DevSettings, I18nManager, Platform } from 'react-native';
 
 import type { Localized } from '@/lib/types';
 
+import { adminAr, adminEn } from './admin';
 import ar from './locales/ar';
 import en from './locales/en';
 import he from './locales/he';
@@ -76,7 +77,12 @@ export async function initI18n() {
   const lng = pickInitial(saved);
   // eslint-disable-next-line import/no-named-as-default-member
   await i18n.use(initReactI18next).init({
-    resources: Object.fromEntries(Object.entries(RESOURCES).map(([k, v]) => [k, { translation: v }])),
+    resources: Object.fromEntries(
+      Object.entries(RESOURCES).map(([k, v]) => [
+        k,
+        { translation: v, admin: k === 'ar' ? adminAr : k === 'en' ? adminEn : {} },
+      ]),
+    ),
     lng,
     fallbackLng: 'en',
     interpolation: { escapeValue: false },

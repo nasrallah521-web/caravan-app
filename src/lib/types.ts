@@ -149,3 +149,6 @@ export type CaptainProfile = {
   tourismLicenseNo: string;
   tourismCardNo: string;
 };
+
+/** A captain application as the admin sees it. */
+export type CaptainRecord = CaptainProfile & { id: string; createdAt: string };
