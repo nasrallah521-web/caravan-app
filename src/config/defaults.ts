@@ -1,0 +1,121 @@
+/**
+ * SAMPLE settings used in demo mode (no backend configured) and as a fallback
+ * while real settings load. Every number here is a placeholder: the real values
+ * come from the admin panel (`cv_settings`, `cv_vehicle_classes`, ... tables).
+ */
+import type { AppSettings } from '@/lib/types';
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  classes: [
+    {
+      id: 'sedan',
+      name: { en: 'Sedan / SUV', ar: 'سيدان / SUV', ja: 'セダン / SUV', ru: 'Седан / SUV', he: 'סדאן / SUV' },
+      seats: 4,
+      bags: 3,
+      examples: 'Toyota Corolla, Hyundai Tucson',
+      minModelYear: 2018,
+      sort: 1,
+      active: true,
+    },
+    {
+      id: 'van7',
+      name: { en: '7-seater', ar: '7 ركاب', ja: '7人乗り', ru: '7-местный', he: '7 מקומות' },
+      seats: 7,
+      bags: 5,
+      examples: 'Chevrolet Captiva, Kia Carens',
+      minModelYear: 2018,
+      sort: 2,
+      active: true,
+    },
+    {
+      id: 'h1',
+      name: { en: 'Hyundai H1', ar: 'هيونداي H1', ja: 'ヒュンダイ H1', ru: 'Hyundai H1', he: 'יונדאי H1' },
+      seats: 9,
+      bags: 8,
+      examples: 'Hyundai H1',
+      minModelYear: 2017,
+      sort: 3,
+      active: true,
+    },
+    {
+      id: 'hiace',
+      name: { en: 'Toyota Hiace', ar: 'تويوتا هاي إس', ja: 'トヨタ ハイエース', ru: 'Toyota Hiace', he: 'טויוטה הייאס' },
+      seats: 12,
+      bags: 12,
+      examples: 'Toyota Hiace',
+      minModelYear: 2016,
+      sort: 4,
+      active: true,
+    },
+    {
+      id: 'coaster',
+      name: { en: 'Coaster bus', ar: 'كوستر', ja: 'コースター', ru: 'Автобус Coaster', he: 'אוטובוס קוסטר' },
+      seats: 22,
+      bags: 22,
+      examples: 'Toyota Coaster',
+      minModelYear: 2015,
+      sort: 5,
+      active: true,
+    },
+  ],
+  pricing: {
+    sedan: { base: 100, perKm: 12, minFare: 400 },
+    van7: { base: 150, perKm: 16, minFare: 550 },
+    h1: { base: 200, perKm: 20, minFare: 700 },
+    hiace: { base: 250, perKm: 24, minFare: 900 },
+    coaster: { base: 400, perKm: 35, minFare: 1500 },
+  },
+  places: [
+    { id: 'heliopolis', name: { en: 'Heliopolis', ar: 'مصر الجديدة' }, km: 9, tolls: 0 },
+    { id: 'new-cairo', name: { en: 'New Cairo / Fifth Settlement', ar: 'القاهرة الجديدة / التجمع' }, km: 22, tolls: 0 },
+    { id: 'downtown', name: { en: 'Downtown / Tahrir', ar: 'وسط البلد / التحرير' }, km: 22, tolls: 0 },
+    { id: 'zamalek', name: { en: 'Zamalek', ar: 'الزمالك' }, km: 24, tolls: 0 },
+    { id: 'maadi', name: { en: 'Maadi', ar: 'المعادي' }, km: 32, tolls: 0 },
+    { id: 'pyramids', name: { en: 'Giza Pyramids', ar: 'أهرامات الجيزة' }, km: 48, tolls: 30 },
+    { id: 'october', name: { en: '6th of October / Sheikh Zayed', ar: '6 أكتوبر / الشيخ زايد' }, km: 55, tolls: 30 },
+    { id: 'capital', name: { en: 'New Administrative Capital', ar: 'العاصمة الإدارية' }, km: 50, tolls: 20 },
+  ],
+  fixedRoutes: [
+    {
+      id: 'alexandria',
+      name: { en: 'Alexandria (city hotels)', ar: 'الإسكندرية (فنادق المدينة)' },
+      prices: {
+        sedan: { customer: 3200, vehicle: 2700 },
+        van7: { customer: 4000, vehicle: 3400 },
+        h1: { customer: 4800, vehicle: 4100 },
+        hiace: { customer: 5800, vehicle: 4900 },
+        coaster: { customer: 8500, vehicle: 7200 },
+      },
+    },
+    {
+      id: 'sokhna',
+      name: { en: 'Ain Sokhna resorts', ar: 'منتجعات العين السخنة' },
+      prices: {
+        sedan: { customer: 2200, vehicle: 1850 },
+        van7: { customer: 2800, vehicle: 2350 },
+        h1: { customer: 3400, vehicle: 2900 },
+        hiace: { customer: 4000, vehicle: 3400 },
+        coaster: { customer: 6000, vehicle: 5100 },
+      },
+    },
+  ],
+  airportParkingFee: 50,
+  commission: { defaultPct: 15, byClass: {} },
+  currencies: [
+    { code: 'EGP', symbol: 'E£', egpRate: 1 },
+    { code: 'USD', symbol: '$', egpRate: 50 },
+    { code: 'EUR', symbol: '€', egpRate: 54 },
+    { code: 'GBP', symbol: '£', egpRate: 63 },
+    { code: 'SAR', symbol: 'SAR', egpRate: 13.3 },
+    { code: 'AED', symbol: 'AED', egpRate: 13.6 },
+    { code: 'KWD', symbol: 'KWD', egpRate: 163 },
+    { code: 'JPY', symbol: '¥', egpRate: 0.33 },
+    { code: 'RUB', symbol: '₽', egpRate: 0.55 },
+    { code: 'ILS', symbol: '₪', egpRate: 13.5 },
+  ],
+  languages: ['ar', 'en', 'ja', 'ru', 'he'],
+  paymentMethods: ['cash', 'online'],
+  paymentTestMode: true,
+  terminals: ['T1', 'T2', 'T3'],
+  captainRequirements: { tourismLicense: true, tourismCard: true },
+};
