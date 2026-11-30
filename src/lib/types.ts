@@ -114,6 +114,8 @@ export type Booking = {
   createdAt: string;
   status: BookingStatus;
   timing: 'later' | 'now';
+  /** pickup = from the airport (default), dropoff = to the airport. */
+  direction?: 'pickup' | 'dropoff';
   pickupAt: string | null;
   flightNo: string;
   terminal: string;

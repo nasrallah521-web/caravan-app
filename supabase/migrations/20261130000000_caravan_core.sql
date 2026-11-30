@@ -1,9 +1,9 @@
 -- =====================================================================
--- Caravan core tables  (PROPOSAL - NOT APPLIED to production yet)
+-- Caravan core tables
 --
 -- Adds new `cv_*` tables next to the existing Speed One platform tables.
--- It does not change any existing table. Apply only after Ahmed approves,
--- ideally on a Supabase branch first.
+-- It does not change any existing table. Applied to the Speed One project
+-- on 2026-11-30 with the owner's explicit approval.
 --
 -- Uses the platform's existing `public.is_platform()` check for admins.
 -- Needs: Auth > Anonymous sign-ins enabled (tourists book without a password).
@@ -246,11 +246,20 @@ begin
   update public.cv_bookings set status = p_status, updated_at = now() where id = p_booking_id;
 end $$;
 
-revoke all on function public.cv_review_captain(uuid, text, text) from anon;
-revoke all on function public.cv_submit_captain(uuid, text, jsonb) from anon;
-revoke all on function public.cv_create_booking(text, uuid, text, text, timestamptz, jsonb) from anon;
-revoke all on function public.cv_accept_booking(uuid) from anon;
-revoke all on function public.cv_set_booking_status(uuid, text) from anon;
+-- Only signed-in users (tourists sign in anonymously) may call these.
+revoke all on function public.cv_review_captain(uuid, text, text) from public, anon;
+revoke all on function public.cv_submit_captain(uuid, text, jsonb) from public, anon;
+revoke all on function public.cv_create_booking(text, uuid, text, text, timestamptz, jsonb) from public, anon;
+revoke all on function public.cv_accept_booking(uuid) from public, anon;
+revoke all on function public.cv_set_booking_status(uuid, text) from public, anon;
+revoke all on function public.cv_is_approved_captain(text) from public, anon;
+grant execute on function public.cv_review_captain(uuid, text, text) to authenticated;
+grant execute on function public.cv_submit_captain(uuid, text, jsonb) to authenticated;
+grant execute on function public.cv_create_booking(text, uuid, text, text, timestamptz, jsonb) to authenticated;
+grant execute on function public.cv_accept_booking(uuid) to authenticated;
+grant execute on function public.cv_set_booking_status(uuid, text) to authenticated;
+grant execute on function public.cv_is_approved_captain(text) to authenticated;
+grant execute on function public.cv_is_admin() to authenticated;
 
 -- Live updates for the customer and captain screens.
 alter publication supabase_realtime add table public.cv_bookings;

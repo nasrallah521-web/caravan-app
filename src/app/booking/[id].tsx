@@ -51,7 +51,11 @@ export default function BookingScreen() {
       ) : null}
 
       <Card>
-        <Text bold style={{ fontSize: 17 }}>{destinationLabel(s, b.destination, i18n.language) || b.destinationLabel}</Text>
+        <Text bold style={{ fontSize: 17 }}>
+          {destinationLabel(s, b.destination, i18n.language) || b.destinationLabel}
+          {b.direction === 'dropoff' ? ` → ${t('ui.toAirport')}` : ''}
+        </Text>
+        <Muted>{t(b.direction === 'dropoff' ? 'ui.dirDropoff' : 'ui.dirPickup')}</Muted>
         <Muted>{[b.flightNo, shortDate(b.pickupAt), b.terminal].filter(Boolean).join(' · ')}</Muted>
         <Muted>
           {loc(cls?.name, i18n.language)}

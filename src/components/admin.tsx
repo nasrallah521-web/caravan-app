@@ -5,8 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Field, Muted, Screen, Text, Title } from '@/components/ui';
 import { useSaveSettings, useSettings } from '@/lib/settings';
-import { store } from '@/lib/store';
-import { isDemo } from '@/lib/supabase';
+import { store, useMode } from '@/lib/store';
 import type { AppSettings } from '@/lib/types';
 import { useStoreQuery } from '@/lib/useStore';
 import { colors, radius, space } from '@/theme';
@@ -14,7 +13,8 @@ import { colors, radius, space } from '@/theme';
 /** Shows children only to a signed-in platform admin; otherwise a sign-in form. */
 export function AdminGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
-  const { data: ok, loaded, refresh } = useStoreQuery(() => store.isAdmin());
+  const mode = useMode();
+  const { data: ok, loaded, refresh } = useStoreQuery(() => store.isAdmin(), mode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -43,11 +43,15 @@ export function AdminGate({ children }: { children: ReactNode }) {
   return (
     <Screen>
       <Title>{t('signInTitle')}</Title>
-      <Muted>{isDemo ? t('demoSignInNote') : t('signInNote')}</Muted>
-      <Field label={t('email')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-      <Field label={t('password')} value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" />
+      <Muted>{mode === 'connector' ? t('connectorSignInNote') : mode === 'demo' ? t('demoSignInNote') : t('signInNote')}</Muted>
+      {mode !== 'connector' ? (
+        <>
+          <Field label={t('email')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+          <Field label={t('password')} value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" />
+        </>
+      ) : null}
       {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
-      <Button title={t('signIn')} onPress={signIn} disabled={busy} />
+      <Button title={mode === 'connector' ? t('enter') : t('signIn')} onPress={signIn} disabled={busy} />
     </Screen>
   );
 }

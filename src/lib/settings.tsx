@@ -1,9 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { DEFAULT_SETTINGS } from '@/config/defaults';
 
-import { supabase } from './supabase';
+import { store } from './store';
 import type { AppSettings } from './types';
 
 /**
@@ -14,7 +13,6 @@ import type { AppSettings } from './types';
 type Ctx = { settings: AppSettings; save: (next: AppSettings) => Promise<void> };
 
 const SettingsContext = createContext<Ctx>({ settings: DEFAULT_SETTINGS, save: async () => {} });
-const DEMO_KEY = 'caravan.demo.settings';
 
 const merge = (data: Partial<AppSettings> | null | undefined): AppSettings => ({ ...DEFAULT_SETTINGS, ...(data ?? {}) });
 
@@ -23,32 +21,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      if (supabase) {
-        const { data } = await supabase.from('cv_settings').select('data').eq('id', 1).maybeSingle();
-        const d = data?.data as Partial<AppSettings> | undefined;
+    store
+      .loadSettings()
+      .then((d) => {
         if (alive && d && Object.keys(d).length) setSettings(merge(d));
-      } else {
-        try {
-          const raw = await AsyncStorage.getItem(DEMO_KEY);
-          if (alive && raw) setSettings(merge(JSON.parse(raw)));
-        } catch {
-          // keep defaults
-        }
-      }
-    })();
+      })
+      .catch(() => {
+        // keep defaults
+      });
     return () => {
       alive = false;
     };
   }, []);
 
   const save = useCallback(async (next: AppSettings) => {
-    if (supabase) {
-      const { error } = await supabase.from('cv_settings').update({ data: next, updated_at: new Date().toISOString() }).eq('id', 1);
-      if (error) throw error;
-    } else {
-      await AsyncStorage.setItem(DEMO_KEY, JSON.stringify(next));
-    }
+    await store.saveSettings(next);
     setSettings(next);
   }, []);
 

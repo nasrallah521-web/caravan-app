@@ -14,10 +14,11 @@ import { Platform } from 'react-native';
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-export const supabase: SupabaseClient | null =
+const make = (storageKey: string): SupabaseClient | null =>
   url && anonKey
     ? createClient(url, anonKey, {
         auth: {
+          storageKey,
           storage: Platform.OS === 'web' && typeof window === 'undefined' ? undefined : AsyncStorage,
           autoRefreshToken: true,
           persistSession: true,
@@ -26,7 +27,14 @@ export const supabase: SupabaseClient | null =
       })
     : null;
 
-export const isDemo = supabase === null;
+/** Tourist / captain session (anonymous until they register). */
+export const supabase = make('caravan-auth');
+/**
+ * Admin session, kept apart so signing in as admin on the same device
+ * doesn't replace the tourist/captain session (and the other way round).
+ */
+export const supabaseAdmin = make('caravan-admin-auth');
+
 
 /** Every app user gets a session. Tourists start anonymous; captains too until approved. */
 export async function ensureSession(): Promise<string | null> {

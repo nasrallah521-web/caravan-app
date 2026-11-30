@@ -40,6 +40,8 @@ export default function RootLayout() {
   );
 }
 
+const tab = { headerBackVisible: false, animation: 'none', gestureEnabled: false } as const;
+
 function Screens() {
   const { t } = useTranslation();
   return (
@@ -48,12 +50,15 @@ function Screens() {
         headerStyle: { backgroundColor: colors.green },
         headerTintColor: colors.sand,
         headerTitleStyle: { color: colors.sand },
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.bg },
       }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="language" options={{ title: t('language.title'), presentation: 'modal' }} />
-      <Stack.Screen name="book" options={{ title: t('home.book') }} />
-      <Stack.Screen name="trips" options={{ title: t('home.myTrips') }} />
+      <Stack.Screen name="book" options={{ title: t('ui.bookTransfer') }} />
+      <Stack.Screen name="trips" options={{ title: t('tabs.bookings'), ...tab }} />
+      <Stack.Screen name="support" options={{ title: t('tabs.support'), ...tab }} />
+      <Stack.Screen name="profile" options={{ title: t('tabs.profile'), ...tab }} />
       <Stack.Screen name="booking/[id]" options={{ title: t('trip.title') }} />
       <Stack.Screen name="captain" options={{ title: t('captain.title') }} />
     </Stack>
