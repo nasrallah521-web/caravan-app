@@ -34,6 +34,9 @@ export default function Home() {
           <Text bold style={styles.ghostText}>{t('home.captain')}</Text>
         </Pressable>
         {isDemo ? <Text style={styles.demo}>{t('common.demoBanner')}</Text> : null}
+        <Pressable accessibilityRole="link" onPress={() => router.push('/admin')} style={styles.adminLink}>
+          <Text style={styles.demo}>{t('entry', { ns: 'admin' })}</Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -50,4 +53,5 @@ const styles = StyleSheet.create({
   ghost: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   ghostText: { color: colors.gold, fontSize: 16 },
   demo: { color: colors.sandMuted, fontSize: 12, textAlign: 'center' },
+  adminLink: { minHeight: 44, justifyContent: 'center' },
 });

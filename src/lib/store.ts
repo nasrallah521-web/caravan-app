@@ -8,7 +8,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ensureSession, supabase } from './supabase';
-import type { Booking, BookingStatus, CaptainProfile } from './types';
+import type { ApprovalStatus, Booking, BookingStatus, CaptainProfile, CaptainRecord } from './types';
 
 type Listener = () => void;
 
@@ -28,6 +28,13 @@ export interface Store {
   /** Demo only: pretend the admin approved the application. */
   demoApproveCaptain?(): Promise<void>;
   subscribe(fn: Listener): () => void;
+
+  // ---- admin (platform staff only; enforced on the server)
+  isAdmin(): Promise<boolean>;
+  adminSignIn(email: string, password: string): Promise<void>;
+  adminSignOut(): Promise<void>;
+  listCaptains(): Promise<CaptainRecord[]>;
+  reviewCaptain(id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string): Promise<void>;
 }
 
 const newId = () => {
@@ -102,6 +109,32 @@ class DemoStore implements Store {
   async saveCaptain(c: CaptainProfile | null) {
     if (c) await AsyncStorage.setItem(this.captainKey, JSON.stringify({ ...c, approval: 'pending' }));
     else await AsyncStorage.removeItem(this.captainKey);
+    this.listeners.forEach((l) => l());
+  }
+  private adminKey = 'caravan.demo.admin';
+  async isAdmin() {
+    try {
+      return (await AsyncStorage.getItem(this.adminKey)) === '1';
+    } catch {
+      return false;
+    }
+  }
+  async adminSignIn() {
+    // Demo: any email/password opens the admin screens on this device.
+    await AsyncStorage.setItem(this.adminKey, '1');
+    this.listeners.forEach((l) => l());
+  }
+  async adminSignOut() {
+    await AsyncStorage.removeItem(this.adminKey);
+    this.listeners.forEach((l) => l());
+  }
+  async listCaptains() {
+    const c = await this.getCaptain();
+    return c ? [{ ...c, id: 'local', createdAt: new Date().toISOString() }] : [];
+  }
+  async reviewCaptain(_id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string) {
+    const c = await this.getCaptain();
+    if (c) await AsyncStorage.setItem(this.captainKey, JSON.stringify({ ...c, approval, approvalNote: note || undefined }));
     this.listeners.forEach((l) => l());
   }
   async demoApproveCaptain() {
@@ -217,6 +250,37 @@ class SupabaseStore implements Store {
     // The RPC always (re)sets approval to 'pending'; only an admin can approve.
     const { approval: _a, approvalNote: _n, ...profile } = c;
     const { error } = await this.db.rpc('cv_submit_captain', { p_user_id: uid, p_class_id: c.classId, p_profile: profile });
+    if (error) throw error;
+  }
+  async isAdmin() {
+    const { data: sess } = await this.db.auth.getSession();
+    if (!sess.session || sess.session.user.is_anonymous) return false;
+    const { data, error } = await this.db.rpc('cv_is_admin');
+    return !error && data === true;
+  }
+  async adminSignIn(email: string, password: string) {
+    const { error } = await this.db.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  }
+  async adminSignOut() {
+    await this.db.auth.signOut();
+  }
+  async listCaptains() {
+    const { data, error } = await this.db
+      .from('cv_captains')
+      .select('user_id, created_at, profile, approval, approval_note')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((r) => ({
+      ...(r.profile as CaptainProfile),
+      id: r.user_id as string,
+      createdAt: r.created_at as string,
+      approval: r.approval as ApprovalStatus,
+      approvalNote: (r.approval_note as string | null) ?? undefined,
+    }));
+  }
+  async reviewCaptain(id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string) {
+    const { error } = await this.db.rpc('cv_review_captain', { p_user_id: id, p_approval: approval, p_note: note || null });
     if (error) throw error;
   }
   subscribe(fn: Listener) {

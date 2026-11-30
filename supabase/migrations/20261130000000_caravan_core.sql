@@ -84,6 +84,12 @@ begin
    where user_id = p_user_id;
 end $$;
 
+-- Lets the app show admin screens only to platform staff.
+create or replace function public.cv_is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.is_platform(), false)
+$$;
+
 create or replace function public.cv_is_approved_captain(p_class_id text default null)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (
