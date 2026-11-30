@@ -95,7 +95,7 @@ export function TabBar() {
               style={styles.tab}
               onPress={() => (on ? null : router.replace(tab.href))}>
               <Icon name={tab.icon} size={23} color={on ? colors.green : colors.inkMuted} strokeWidth={on ? 2.2 : 1.7} />
-              <Text bold={on} style={[styles.tabText, on && { color: colors.green }]}>{t(tab.label)}</Text>
+              <Text bold={on} style={[styles.tabText, on && { color: colors.greenDeep }]}>{t(tab.label)}</Text>
             </Pressable>
           );
         })}
@@ -136,7 +136,7 @@ export function Button({
 }) {
   const { i18n } = useTranslation();
   const gold = variant === 'primary' || variant === 'gold';
-  const textColor = gold || variant === 'green' ? colors.white : variant === 'danger' ? colors.danger : colors.green;
+  const textColor = gold ? colors.onAccent : variant === 'green' ? colors.white : variant === 'danger' ? colors.danger : colors.green;
   const content = (
     <View style={styles.buttonInner}>
       {icon && icon !== 'arrow' ? <Icon name={icon} size={20} color={textColor} /> : null}
@@ -258,14 +258,14 @@ export function Logo({ size = 40 }: { size?: number }) {
         <Path d="M26 46c6-14 22-25 46-28" stroke={colors.greenDeep} strokeWidth={1.6} strokeDasharray="4 4" fill="none" />
         <Path d="M84 13l20-9 4 2-12 9 6 5-3 2-8-4-7 3z" fill="url(#g)" />
       </Svg>
-      <RNText style={{ fontFamily: fonts.brand, fontSize: size, letterSpacing: size / 8, color: colors.goldLight }}>CARAVAN</RNText>
+      <RNText style={{ fontFamily: fonts.brand, fontSize: size, letterSpacing: size / 8, color: colors.white }}>CARAVAN</RNText>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 18, height: 1, backgroundColor: colors.gold }} />
         <RNText style={{ fontFamily: fonts.brandSemi, fontSize: Math.max(12, size / 2.8), color: colors.sand }}>Your Journey. Our Care.</RNText>
         <View style={{ width: 18, height: 1, backgroundColor: colors.gold }} />
       </View>
       {t('brand.tagline') !== 'Your Journey. Our Care.' ? (
-        <Text bold style={{ fontSize: Math.max(12, size / 2.8), color: colors.goldLight }}>{t('brand.tagline')}</Text>
+        <Text bold style={{ fontSize: Math.max(12, size / 2.8), color: colors.white }}>{t('brand.tagline')}</Text>
       ) : null}
     </View>
   );
@@ -276,14 +276,14 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '600' },
   screen: { flex: 1, backgroundColor: colors.bg },
   screenContent: { padding: space(4), gap: space(4), paddingBottom: space(10) },
-  demo: { backgroundColor: colors.goldLight, paddingVertical: 6, paddingHorizontal: space(4) },
+  demo: { backgroundColor: '#FFE2CC', paddingVertical: 6, paddingHorizontal: space(4) },
   connected: { backgroundColor: colors.greenSoft },
   demoText: { color: colors.ink, fontSize: 12, textAlign: 'center' },
   tabBar: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border },
   tabRow: { flexDirection: 'row', paddingTop: 8, paddingBottom: 6 },
   tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48, justifyContent: 'center' },
   tabText: { fontSize: 11.5, color: colors.inkMuted },
-  title: { fontSize: 22, color: colors.green },
+  title: { fontSize: 22, color: colors.greenDeep },
   label: { fontSize: 14, color: colors.ink },
   muted: { fontSize: 13, color: colors.inkMuted, lineHeight: 19 },
   card: {
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     padding: space(4),
     gap: space(2),
   },
-  cardSelected: { borderColor: colors.gold, borderWidth: 1.5, backgroundColor: '#FFFBF1' },
+  cardSelected: { borderColor: colors.gold, borderWidth: 1.5, backgroundColor: '#FFF6EF' },
   button: {
     borderRadius: radius.md,
     minHeight: 54,
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), paddingHorizontal: space(5) },
   buttonGold: { ...shadow, shadowColor: colors.goldDeep, shadowOpacity: 0.28 },
   buttonGreen: { backgroundColor: colors.green },
-  buttonSecondary: { backgroundColor: colors.greenTint, borderWidth: 1, borderColor: '#D3E0D9' },
+  buttonSecondary: { backgroundColor: colors.greenTint, borderWidth: 1, borderColor: '#BFE6EC' },
   buttonDanger: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.danger },
   buttonText: { fontSize: 16.5 },
   chip: {
@@ -341,6 +341,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepBtnText: { fontSize: 22, color: colors.green },
+  stepBtnText: { fontSize: 22, color: colors.greenDeep },
   stepValue: { fontSize: 20, minWidth: 28, textAlign: 'center' },
 });

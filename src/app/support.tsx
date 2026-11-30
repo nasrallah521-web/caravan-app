@@ -20,10 +20,10 @@ export default function SupportScreen() {
       {items.map(([icon, q, a]) => (
         <Card key={q} style={styles.row}>
           <View style={styles.icon}>
-            <Icon name={icon} size={20} color={colors.gold} />
+            <Icon name={icon} size={20} color={colors.white} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text bold style={{ color: colors.green }}>{t(q)}</Text>
+            <Text bold style={{ color: colors.greenDeep }}>{t(q)}</Text>
             <Muted>{t(a)}</Muted>
           </View>
         </Card>

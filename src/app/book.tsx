@@ -128,7 +128,7 @@ export default function BookScreen() {
         {STEPS.map((k, i) => (
           <View key={k} style={{ flex: 1, gap: 6 }}>
             <View style={[styles.bar, i <= step && { backgroundColor: colors.gold }]} />
-            <Text style={[styles.stepLabel, i === step && { color: colors.green }]} bold={i === step}>
+            <Text style={[styles.stepLabel, i === step && { color: colors.greenDeep }]} bold={i === step}>
               {t(`book.${k}`)}
             </Text>
           </View>
@@ -138,7 +138,7 @@ export default function BookScreen() {
       {step === 0 && (
         <>
           <View style={styles.dirPill}>
-            <Icon name={direction === 'pickup' ? 'planeLand' : 'planeUp'} size={18} color={colors.goldLight} />
+            <Icon name={direction === 'pickup' ? 'planeLand' : 'planeUp'} size={18} color={colors.white} />
             <Text bold style={{ color: colors.white }}>{t(direction === 'pickup' ? 'ui.dirPickup' : 'ui.dirDropoff')}</Text>
           </View>
           <Title>{t('book.when')}</Title>
@@ -222,7 +222,7 @@ export default function BookScreen() {
                 style={[styles.vCard, on && styles.vCardOn]}>
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <Text bold style={{ fontSize: 17, color: colors.green }}>{loc(c.name, lang)}</Text>
+                    <Text bold style={{ fontSize: 17, color: colors.greenDeep }}>{loc(c.name, lang)}</Text>
                     {isRec ? <Text bold style={styles.badge}>{t('book.recommended')}</Text> : null}
                   </View>
                   <View style={styles.vMeta}>
@@ -345,23 +345,23 @@ const styles = StyleSheet.create({
   bar: { height: 4, borderRadius: 2, backgroundColor: colors.border },
   stepLabel: { fontSize: 11, color: colors.inkMuted },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space(2) },
-  badge: { color: colors.goldDeep, backgroundColor: '#F7EDD3', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, fontSize: 11.5, overflow: 'hidden' },
+  badge: { color: colors.goldDeep, backgroundColor: '#FFE9DA', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, fontSize: 11.5, overflow: 'hidden' },
   dirPill: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: colors.green, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   vCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    backgroundColor: '#F3F6F4',
+    backgroundColor: '#F4FBFC',
     borderRadius: 18,
     borderWidth: 1.5,
     borderColor: 'transparent',
     padding: space(3),
     paddingStart: space(4),
   },
-  vCardOn: { borderColor: colors.gold, backgroundColor: '#FFFBF1', ...shadow, shadowOpacity: 0.08 },
+  vCardOn: { borderColor: colors.gold, backgroundColor: '#FFF6EF', ...shadow, shadowOpacity: 0.08 },
   vMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   vImg: { width: 128, height: 76, borderRadius: 12 },
   check: { position: 'absolute', top: 10, end: 10, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  price: { color: colors.green, fontSize: 17 },
+  price: { color: colors.greenDeep, fontSize: 17 },
   totalRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space(3), marginTop: space(1) },
 });

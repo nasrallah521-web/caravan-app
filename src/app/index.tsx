@@ -39,8 +39,8 @@ export default function Home() {
           <SafeAreaView edges={['top']}>
             <View style={styles.topRow}>
               <Pressable accessibilityRole="button" onPress={() => router.push('/language')} style={styles.lang}>
-                <Icon name="globe" size={16} color={colors.goldLight} />
-                <Text bold style={{ color: colors.goldLight, fontSize: 13 }}>{LANGUAGE_NAMES[i18n.language] ?? i18n.language}</Text>
+                <Icon name="globe" size={16} color={colors.white} />
+                <Text bold style={{ color: colors.white, fontSize: 13 }}>{LANGUAGE_NAMES[i18n.language] ?? i18n.language}</Text>
               </Pressable>
             </View>
             <View style={styles.brand}>
@@ -49,14 +49,14 @@ export default function Home() {
           </SafeAreaView>
           <View style={styles.heroWrap}>
             <Image source={hero} style={styles.hero} resizeMode="cover" accessibilityIgnoresInvertColors />
-            <LinearGradient colors={['rgba(10,44,37,0.0)', 'rgba(10,44,37,0.55)']} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={['rgba(7,135,151,0.0)', 'rgba(7,135,151,0.35)']} style={StyleSheet.absoluteFill} />
           </View>
         </LinearGradient>
 
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={styles.badge}>
-              <Icon name="plane" size={24} color={colors.goldLight} />
+              <Icon name="plane" size={24} color={colors.white} />
             </View>
             <View style={{ flex: 1 }}>
               <Text bold style={styles.cardTitle}>{t('ui.transferTitle')}</Text>
@@ -74,7 +74,7 @@ export default function Home() {
                   accessibilityState={{ selected: on }}
                   onPress={() => setDirection(d)}
                   style={[styles.segBtn, on && styles.segOn]}>
-                  <Icon name={d === 'pickup' ? 'planeLand' : 'planeUp'} size={18} color={on ? colors.goldLight : colors.inkMuted} />
+                  <Icon name={d === 'pickup' ? 'planeLand' : 'planeUp'} size={18} color={on ? colors.white : colors.inkMuted} />
                   <Text bold style={[styles.segText, on && { color: colors.white }]} numberOfLines={1}>
                     {t(d === 'pickup' ? 'ui.pickup' : 'ui.dropoff')}
                   </Text>
@@ -144,7 +144,7 @@ export default function Home() {
           ).map(([icon, label]) => (
             <View key={label} style={styles.feature}>
               <View style={styles.featureIcon}>
-                <Icon name={icon} size={20} color={colors.gold} />
+                <Icon name={icon} size={20} color={colors.white} />
               </View>
               <Text style={styles.featureText}>{t(label)}</Text>
             </View>
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: 'rgba(227,197,120,0.6)',
+    borderColor: 'rgba(255,255,255,0.7)',
     borderRadius: 999,
     paddingHorizontal: 12,
     minHeight: 36,
@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
-  badge: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 20, color: colors.green },
+  badge: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { fontSize: 20, color: colors.greenDeep },
   cardSub: { fontSize: 13.5, color: colors.inkMuted, marginTop: 2 },
   segment: { flexDirection: 'row', backgroundColor: colors.greenTint, borderRadius: 999, padding: 4, gap: 4 },
   segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 42, borderRadius: 999, paddingHorizontal: 8 },
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, minHeight: 50, fontSize: 15, color: colors.ink, minWidth: 0 },
   counter: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   countBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.greenTint, alignItems: 'center', justifyContent: 'center' },
-  countBtnText: { fontSize: 18, color: colors.green },
+  countBtnText: { fontSize: 18, color: colors.greenDeep },
   countValue: { fontSize: 17, minWidth: 26, textAlign: 'center', color: colors.ink },
   features: {
     flexDirection: 'row',
@@ -228,6 +228,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   feature: { width: 92, alignItems: 'center', gap: 6 },
-  featureIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(201,160,74,0.55)', alignItems: 'center', justifyContent: 'center' },
+  featureIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },
   featureText: { fontSize: 11.5, color: colors.sand, textAlign: 'center' },
 });
