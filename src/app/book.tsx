@@ -1,8 +1,10 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icons';
+import { vehicleImage } from '@/components/vehicles';
 import { Button, Card, Chip, Field, Label, Muted, Option, Row, Screen, Stepper, Text, Title } from '@/components/ui';
 import { loc } from '@/i18n';
 import { destinationLabel, money } from '@/lib/format';
@@ -10,7 +12,7 @@ import { convert, quote, recommendClass, scaleQuote, vehiclesNeeded } from '@/li
 import { useSettings } from '@/lib/settings';
 import { store } from '@/lib/store';
 import type { Destination, PaymentMethod, Quote } from '@/lib/types';
-import { colors, space } from '@/theme';
+import { colors, shadow, space } from '@/theme';
 
 const STEPS = ['stepTrip', 'stepGroup', 'stepPay', 'stepReview'] as const;
 const MAX_GROUP = 120;
@@ -25,15 +27,18 @@ export default function BookScreen() {
   const s = useSettings();
   const lang = i18n.language;
 
+  // Filled in from the home screen card.
+  const p = useLocalSearchParams<{ direction?: string; timing?: string; flightNo?: string; date?: string; time?: string; pax?: string }>();
+  const direction: 'pickup' | 'dropoff' = p.direction === 'dropoff' ? 'dropoff' : 'pickup';
   const [step, setStep] = useState(0);
-  const [timing, setTiming] = useState<'later' | 'now'>('later');
-  const [flightNo, setFlightNo] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
+  const [timing, setTiming] = useState<'later' | 'now'>(p.timing === 'now' && direction === 'pickup' ? 'now' : 'later');
+  const [flightNo, setFlightNo] = useState(p.flightNo ?? '');
+  const [date, setDate] = useState(p.date ?? '');
+  const [time, setTime] = useState(p.time ?? '');
   const [terminal, setTerminal] = useState(s.terminals[0] ?? '');
   const [dest, setDest] = useState<Destination | null>(null);
   const [otherAddress, setOtherAddress] = useState('');
-  const [pax, setPax] = useState(2);
+  const [pax, setPax] = useState(Math.min(MAX_GROUP, Math.max(1, Number(p.pax) || 2)));
   const [bags, setBags] = useState(2);
   const [classId, setClassId] = useState<string | null>(null);
   const [currency, setCurrency] = useState(s.currencies.find((c) => c.code === 'USD')?.code ?? s.currencies[0].code);
@@ -91,6 +96,7 @@ export default function BookScreen() {
       const b = await store.createBooking({
         status: finalQuote ? 'searching' : 'quote_pending',
         timing,
+        direction,
         pickupAt,
         flightNo: flightNo.trim().toUpperCase(),
         terminal,
@@ -131,14 +137,20 @@ export default function BookScreen() {
 
       {step === 0 && (
         <>
+          <View style={styles.dirPill}>
+            <Icon name={direction === 'pickup' ? 'planeLand' : 'planeUp'} size={18} color={colors.goldLight} />
+            <Text bold style={{ color: colors.white }}>{t(direction === 'pickup' ? 'ui.dirPickup' : 'ui.dirDropoff')}</Text>
+          </View>
           <Title>{t('book.when')}</Title>
-          <Row>
-            <Chip label={t('book.later')} selected={timing === 'later'} onPress={() => setTiming('later')} />
-            <Chip label={t('book.now')} selected={timing === 'now'} onPress={() => setTiming('now')} />
-          </Row>
+          {direction === 'pickup' ? (
+            <Row>
+              <Chip label={t('book.later')} selected={timing === 'later'} onPress={() => setTiming('later')} />
+              <Chip label={t('book.now')} selected={timing === 'now'} onPress={() => setTiming('now')} />
+            </Row>
+          ) : null}
           {timing === 'later' && (
             <>
-              <Field label={t('book.flightNo')} value={flightNo} onChangeText={setFlightNo} autoCapitalize="characters" placeholder="MS 986" />
+              <Field label={direction === 'dropoff' ? t('ui.departure') : t('book.flightNo')} value={flightNo} onChangeText={setFlightNo} autoCapitalize="characters" placeholder="MS 986" />
               <Muted>{t('book.flightHint')}</Muted>
               <Row style={{ flexWrap: 'nowrap' }}>
                 <View style={{ flex: 1 }}>
@@ -157,7 +169,7 @@ export default function BookScreen() {
             ))}
           </Row>
 
-          <Title>{t('book.destination')}</Title>
+          <Title>{direction === 'dropoff' ? t('ui.pickupFrom') : t('book.destination')}</Title>
           <Label>{t('book.places')}</Label>
           {s.places.map((p) => (
             <Option key={p.id} selected={dest?.kind === 'place' && dest.placeId === p.id} onPress={() => setDest({ kind: 'place', placeId: p.id })}>
@@ -195,26 +207,42 @@ export default function BookScreen() {
             <Stepper label={t('common.bags')} value={bags} min={0} max={MAX_GROUP * 2} onChange={(n) => { setBags(n); setClassId(null); }} />
           </Card>
           {recommended && recommended.seats < pax && <Muted>{t('book.tooBig')}</Muted>}
+          <Title>{t('ui.chooseVehicle')}</Title>
           {classes.map((c) => {
             const n = vehiclesNeeded(c, pax, bags);
             const q = quoteFor(c.id, n);
             const isRec = recommended?.id === c.id;
+            const on = chosenClass?.id === c.id;
             return (
-              <Option key={c.id} selected={chosenClass?.id === c.id} onPress={() => setClassId(c.id)}>
-                <View style={styles.between}>
-                  <Text bold style={{ fontSize: 17 }}>{loc(c.name, lang)}</Text>
-                  {isRec ? <Text bold style={styles.badge}>{t('book.recommended')}</Text> : null}
-                </View>
-                <Muted>
-                  {t('common.seats', { count: c.seats })} · {c.bags} {t('common.bags')} · {t('book.examples', { examples: c.examples })}
-                </Muted>
-                <View style={styles.between}>
-                  <Text style={{ color: n > 1 ? colors.danger : colors.inkMuted }}>
-                    {n > 1 ? t('book.vehiclesNeeded', { count: n }) : ' '}
-                  </Text>
+              <Pressable
+                key={c.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                onPress={() => setClassId(c.id)}
+                style={[styles.vCard, on && styles.vCardOn]}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text bold style={{ fontSize: 17, color: colors.green }}>{loc(c.name, lang)}</Text>
+                    {isRec ? <Text bold style={styles.badge}>{t('book.recommended')}</Text> : null}
+                  </View>
+                  <View style={styles.vMeta}>
+                    <Icon name="people" size={15} color={colors.green} />
+                    <Muted>{t('ui.upTo', { count: c.seats })}</Muted>
+                  </View>
+                  <View style={styles.vMeta}>
+                    <Icon name="bag" size={15} color={colors.green} />
+                    <Muted>{t('ui.bagsUpTo', { count: c.bags })}</Muted>
+                  </View>
+                  {n > 1 ? <Text style={{ color: colors.danger, fontSize: 13 }}>{t('book.vehiclesNeeded', { count: n })}</Text> : null}
                   <Text bold style={styles.price}>{q ? money(convert(q.totalEgp, cur), cur) : t('book.priceLater')}</Text>
                 </View>
-              </Option>
+                <Image source={vehicleImage(c)} style={styles.vImg} resizeMode="cover" />
+                {on ? (
+                  <View style={styles.check}>
+                    <Icon name="check" size={14} color={colors.white} strokeWidth={2.6} />
+                  </View>
+                ) : null}
+              </Pressable>
             );
           })}
         </>
@@ -243,7 +271,10 @@ export default function BookScreen() {
       {step === 3 && destination && chosenClass && (
         <>
           <Card>
-            <Text bold style={{ fontSize: 17 }}>{destinationLabel(s, destination, lang)}</Text>
+            <Text bold style={{ fontSize: 17 }}>
+              {direction === 'dropoff' ? `${destinationLabel(s, destination, lang)} → ${t('ui.toAirport')}` : destinationLabel(s, destination, lang)}
+            </Text>
+            <Muted>{t(direction === 'dropoff' ? 'ui.dirDropoff' : 'ui.dirPickup')}</Muted>
             <Muted>
               {timing === 'now' ? t('book.now') : `${flightNo.toUpperCase()} · ${date} ${time}`} · {terminal}
             </Muted>
@@ -290,7 +321,7 @@ export default function BookScreen() {
 
       <View style={{ gap: space(3), marginTop: space(2) }}>
         {step < STEPS.length - 1 ? (
-          <Button title={t('common.next')} onPress={next} />
+          <Button title={t('common.next')} icon="arrow" onPress={next} />
         ) : (
           <Button title={t('book.confirm')} onPress={submit} disabled={saving} />
         )}
@@ -314,7 +345,23 @@ const styles = StyleSheet.create({
   bar: { height: 4, borderRadius: 2, backgroundColor: colors.border },
   stepLabel: { fontSize: 11, color: colors.inkMuted },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space(2) },
-  badge: { color: colors.green, backgroundColor: colors.sand, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, fontSize: 12, overflow: 'hidden' },
+  badge: { color: colors.goldDeep, backgroundColor: '#F7EDD3', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, fontSize: 11.5, overflow: 'hidden' },
+  dirPill: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: colors.green, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  vCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(3),
+    backgroundColor: '#F3F6F4',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    padding: space(3),
+    paddingStart: space(4),
+  },
+  vCardOn: { borderColor: colors.gold, backgroundColor: '#FFFBF1', ...shadow, shadowOpacity: 0.08 },
+  vMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  vImg: { width: 128, height: 76, borderRadius: 12 },
+  check: { position: 'absolute', top: 10, end: 10, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   price: { color: colors.green, fontSize: 17 },
   totalRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space(3), marginTop: space(1) },
 });

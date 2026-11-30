@@ -13,10 +13,15 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
-import { isDemo } from '@/lib/supabase';
-import { colors, fonts, radius, space } from '@/theme';
+import { useMode } from '@/lib/store';
+import { colors, fonts, goldGradient, radius, shadow, space } from '@/theme';
+
+import { Icon, type IconName } from './icons';
 
 /** Text that uses the Arabic brand font when the app is in Arabic. */
 export function Text({ style, bold, ...rest }: TextProps & { bold?: boolean }) {
@@ -35,7 +40,8 @@ export function Text({ style, bold, ...rest }: TextProps & { bold?: boolean }) {
   );
 }
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({ children, scroll = true, tabs = false }: { children: ReactNode; scroll?: boolean; tabs?: boolean }) {
+  const mode = useMode();
   const body = scroll ? (
     <ScrollView contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
       {children}
@@ -44,19 +50,57 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
     <View style={styles.screenContent}>{children}</View>
   );
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom', 'left', 'right']}>
-      {isDemo ? <DemoBanner /> : null}
+    <SafeAreaView style={styles.screen} edges={tabs ? ['left', 'right'] : ['bottom', 'left', 'right']}>
+      <ModeBanner mode={mode} />
       {body}
+      {tabs ? <TabBar /> : null}
     </SafeAreaView>
   );
 }
 
-function DemoBanner() {
+/** Says where the data goes: this device (demo) or the real database (test link). */
+export function ModeBanner({ mode }: { mode: ReturnType<typeof useMode> }) {
   const { t } = useTranslation();
+  if (mode === 'live') return null;
   return (
-    <View style={styles.demo}>
-      <Text style={styles.demoText}>{t('common.demoBanner')}</Text>
+    <View style={[styles.demo, mode === 'connector' && styles.connected]}>
+      <Text style={[styles.demoText, mode === 'connector' && { color: colors.sand }]}>
+        {mode === 'connector' ? t('common.connectedBanner') : t('common.demoBanner')}
+      </Text>
     </View>
+  );
+}
+
+const TABS: { href: '/' | '/trips' | '/support' | '/profile'; icon: IconName; label: string }[] = [
+  { href: '/', icon: 'home', label: 'tabs.home' },
+  { href: '/trips', icon: 'calendar', label: 'tabs.bookings' },
+  { href: '/support', icon: 'support', label: 'tabs.support' },
+  { href: '/profile', icon: 'user', label: 'tabs.profile' },
+];
+
+/** Bottom bar: Home, My bookings, Support, Profile. */
+export function TabBar() {
+  const { t } = useTranslation();
+  const path = usePathname();
+  return (
+    <SafeAreaView edges={['bottom']} style={styles.tabBar}>
+      <View style={styles.tabRow}>
+        {TABS.map((tab) => {
+          const on = path === tab.href;
+          return (
+            <Pressable
+              key={tab.href}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              style={styles.tab}
+              onPress={() => (on ? null : router.replace(tab.href))}>
+              <Icon name={tab.icon} size={23} color={on ? colors.green : colors.inkMuted} strokeWidth={on ? 2.2 : 1.7} />
+              <Text bold={on} style={[styles.tabText, on && { color: colors.green }]}>{t(tab.label)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </SafeAreaView>
   );
 }
 
@@ -81,12 +125,29 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled,
+  icon,
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'gold';
+  /** primary = gold (main action), green = solid green, secondary = outline. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'gold' | 'green';
   disabled?: boolean;
+  icon?: IconName;
 }) {
+  const { i18n } = useTranslation();
+  const gold = variant === 'primary' || variant === 'gold';
+  const textColor = gold || variant === 'green' ? colors.white : variant === 'danger' ? colors.danger : colors.green;
+  const content = (
+    <View style={styles.buttonInner}>
+      {icon && icon !== 'arrow' ? <Icon name={icon} size={20} color={textColor} /> : null}
+      <Text bold style={[styles.buttonText, { color: textColor }]}>{title}</Text>
+      {icon === 'arrow' ? (
+        <View style={i18n.dir() === 'rtl' ? { transform: [{ scaleX: -1 }] } : null}>
+          <Icon name="arrow" size={20} color={textColor} />
+        </View>
+      ) : null}
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -94,16 +155,19 @@ export function Button({
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
+        gold && styles.buttonGold,
+        variant === 'green' && styles.buttonGreen,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'danger' && styles.buttonDanger,
-        variant === 'gold' && styles.buttonGold,
-        (pressed || disabled) && { opacity: disabled ? 0.45 : 0.85 },
+        (pressed || disabled) && { opacity: disabled ? 0.45 : 0.88 },
       ]}>
-      <Text
-        bold
-        style={[styles.buttonText, variant === 'secondary' && { color: colors.green }, variant === 'danger' && { color: colors.danger }, variant === 'gold' && { color: colors.green }]}>
-        {title}
-      </Text>
+      {gold ? (
+        <LinearGradient colors={goldGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradient}>
+          {content}
+        </LinearGradient>
+      ) : (
+        content
+      )}
     </Pressable>
   );
 }
@@ -180,12 +244,28 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 
 export function Logo({ size = 40 }: { size?: number }) {
   const { t } = useTranslation();
+  const w = size * 3.2;
   return (
-    <View style={{ alignItems: 'center', gap: 6 }}>
-      <RNText style={{ fontFamily: fonts.brand, fontSize: size, letterSpacing: size / 10, color: colors.gold }}>CARAVAN</RNText>
-      <RNText style={{ fontFamily: fonts.brandSemi, fontSize: size / 3, color: colors.sand }}>Your Journey. Our Care.</RNText>
+    <View style={{ alignItems: 'center', gap: 4 }}>
+      <Svg width={w} height={size * 1.25} viewBox="0 0 128 50">
+        <Defs>
+          <SvgGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={colors.goldLight} />
+            <Stop offset="1" stopColor={colors.goldDeep} />
+          </SvgGradient>
+        </Defs>
+        <Path d="M14 46C18 20 46 6 78 8c-26 4-46 16-52 38z" fill="url(#g)" />
+        <Path d="M26 46c6-14 22-25 46-28" stroke={colors.greenDeep} strokeWidth={1.6} strokeDasharray="4 4" fill="none" />
+        <Path d="M84 13l20-9 4 2-12 9 6 5-3 2-8-4-7 3z" fill="url(#g)" />
+      </Svg>
+      <RNText style={{ fontFamily: fonts.brand, fontSize: size, letterSpacing: size / 8, color: colors.goldLight }}>CARAVAN</RNText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 18, height: 1, backgroundColor: colors.gold }} />
+        <RNText style={{ fontFamily: fonts.brandSemi, fontSize: Math.max(12, size / 2.8), color: colors.sand }}>Your Journey. Our Care.</RNText>
+        <View style={{ width: 18, height: 1, backgroundColor: colors.gold }} />
+      </View>
       {t('brand.tagline') !== 'Your Journey. Our Care.' ? (
-        <Text bold style={{ fontSize: size / 3, color: colors.gold }}>{t('brand.tagline')}</Text>
+        <Text bold style={{ fontSize: Math.max(12, size / 2.8), color: colors.goldLight }}>{t('brand.tagline')}</Text>
       ) : null}
     </View>
   );
@@ -197,31 +277,37 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   screenContent: { padding: space(4), gap: space(4), paddingBottom: space(10) },
   demo: { backgroundColor: colors.goldLight, paddingVertical: 6, paddingHorizontal: space(4) },
+  connected: { backgroundColor: colors.greenSoft },
   demoText: { color: colors.ink, fontSize: 12, textAlign: 'center' },
+  tabBar: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border },
+  tabRow: { flexDirection: 'row', paddingTop: 8, paddingBottom: 6 },
+  tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48, justifyContent: 'center' },
+  tabText: { fontSize: 11.5, color: colors.inkMuted },
   title: { fontSize: 22, color: colors.green },
   label: { fontSize: 14, color: colors.ink },
   muted: { fontSize: 13, color: colors.inkMuted, lineHeight: 19 },
   card: {
     backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     borderColor: colors.border,
     padding: space(4),
     gap: space(2),
   },
-  cardSelected: { borderColor: colors.gold, backgroundColor: '#FFF9EA' },
+  cardSelected: { borderColor: colors.gold, borderWidth: 1.5, backgroundColor: '#FFFBF1' },
   button: {
-    backgroundColor: colors.green,
     borderRadius: radius.md,
-    minHeight: 52,
-    paddingHorizontal: space(5),
-    alignItems: 'center',
+    minHeight: 54,
+    overflow: 'hidden',
     justifyContent: 'center',
   },
-  buttonSecondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.green },
+  gradient: { flex: 1, minHeight: 54, justifyContent: 'center' },
+  buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), paddingHorizontal: space(5) },
+  buttonGold: { ...shadow, shadowColor: colors.goldDeep, shadowOpacity: 0.28 },
+  buttonGreen: { backgroundColor: colors.green },
+  buttonSecondary: { backgroundColor: colors.greenTint, borderWidth: 1, borderColor: '#D3E0D9' },
   buttonDanger: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.danger },
-  buttonGold: { backgroundColor: colors.gold },
-  buttonText: { color: colors.sand, fontSize: 16 },
+  buttonText: { fontSize: 16.5 },
   chip: {
     minHeight: 44,
     paddingHorizontal: space(4),
@@ -235,8 +321,8 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.green, borderColor: colors.green },
   chipText: { color: colors.ink, fontSize: 14 },
   input: {
-    minHeight: 50,
-    borderWidth: 1.5,
+    minHeight: 52,
+    borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.sm,
     paddingHorizontal: space(3),
@@ -251,8 +337,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: colors.green,
+    backgroundColor: colors.greenTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -6,9 +6,12 @@
  * - Supabase mode: `cv_bookings` / `cv_captains` tables (see supabase/migrations).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
-import { ensureSession, supabase } from './supabase';
-import type { ApprovalStatus, Booking, BookingStatus, CaptainProfile, CaptainRecord } from './types';
+import { connectorStore } from './connector';
+import { ensureSession, supabase, supabaseAdmin } from './supabase';
+import type { AppSettings, ApprovalStatus, Booking, BookingStatus, CaptainProfile, CaptainRecord } from './types';
 
 type Listener = () => void;
 
@@ -28,6 +31,10 @@ export interface Store {
   /** Demo only: pretend the admin approved the application. */
   demoApproveCaptain?(): Promise<void>;
   subscribe(fn: Listener): () => void;
+
+  // ---- settings (read by everyone, saved by an admin)
+  loadSettings(): Promise<Partial<AppSettings> | null>;
+  saveSettings(next: AppSettings): Promise<void>;
 
   // ---- admin (platform staff only; enforced on the server)
   isAdmin(): Promise<boolean>;
@@ -111,6 +118,18 @@ class DemoStore implements Store {
     else await AsyncStorage.removeItem(this.captainKey);
     this.listeners.forEach((l) => l());
   }
+  private settingsKey = 'caravan.demo.settings';
+  async loadSettings() {
+    try {
+      const raw = await AsyncStorage.getItem(this.settingsKey);
+      return raw ? (JSON.parse(raw) as Partial<AppSettings>) : null;
+    } catch {
+      return null;
+    }
+  }
+  async saveSettings(next: AppSettings) {
+    await AsyncStorage.setItem(this.settingsKey, JSON.stringify(next));
+  }
   private adminKey = 'caravan.demo.admin';
   async isAdmin() {
     try {
@@ -175,6 +194,22 @@ const fromRow = (r: Row): Booking => ({
 
 class SupabaseStore implements Store {
   private db = supabase!;
+  private adminDb = supabaseAdmin!;
+
+  async loadSettings() {
+    const { data, error } = await this.db.from('cv_settings').select('data').eq('id', 1).maybeSingle();
+    if (error) throw error;
+    return (data?.data as Partial<AppSettings> | undefined) ?? null;
+  }
+  async saveSettings(next: AppSettings) {
+    const { data, error } = await this.adminDb
+      .from('cv_settings')
+      .update({ data: next, updated_at: new Date().toISOString() })
+      .eq('id', 1)
+      .select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('not allowed');
+  }
 
   private async rows(q: PromiseLike<{ data: unknown; error: unknown }>): Promise<Booking[]> {
     const { data, error } = await q;
@@ -253,20 +288,20 @@ class SupabaseStore implements Store {
     if (error) throw error;
   }
   async isAdmin() {
-    const { data: sess } = await this.db.auth.getSession();
+    const { data: sess } = await this.adminDb.auth.getSession();
     if (!sess.session || sess.session.user.is_anonymous) return false;
-    const { data, error } = await this.db.rpc('cv_is_admin');
+    const { data, error } = await this.adminDb.rpc('cv_is_admin');
     return !error && data === true;
   }
   async adminSignIn(email: string, password: string) {
-    const { error } = await this.db.auth.signInWithPassword({ email, password });
+    const { error } = await this.adminDb.auth.signInWithPassword({ email, password });
     if (error) throw error;
   }
   async adminSignOut() {
-    await this.db.auth.signOut();
+    await this.adminDb.auth.signOut();
   }
   async listCaptains() {
-    const { data, error } = await this.db
+    const { data, error } = await this.adminDb
       .from('cv_captains')
       .select('user_id, created_at, profile, approval, approval_note')
       .order('created_at', { ascending: false });
@@ -280,7 +315,7 @@ class SupabaseStore implements Store {
     }));
   }
   async reviewCaptain(id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string) {
-    const { error } = await this.db.rpc('cv_review_captain', { p_user_id: id, p_approval: approval, p_note: note || null });
+    const { error } = await this.adminDb.rpc('cv_review_captain', { p_user_id: id, p_approval: approval, p_note: note || null });
     if (error) throw error;
   }
   subscribe(fn: Listener) {
@@ -294,4 +329,67 @@ class SupabaseStore implements Store {
   }
 }
 
-export const store: Store = supabase ? new SupabaseStore() : new DemoStore();
+// ------------------------------------------------------------- which store
+
+/**
+ * - `live`: the real app with Supabase keys.
+ * - `connector`: the claude.ai test link, writing to the same Supabase tables
+ *   through the viewer's Supabase connector.
+ * - `demo`: nothing connected; data stays on this device.
+ */
+export type Mode = 'live' | 'connector' | 'demo';
+
+let mode: Mode = supabase ? 'live' : 'demo';
+let active: Store = supabase ? new SupabaseStore() : new DemoStore();
+const modeListeners = new Set<Listener>();
+
+const ready: Promise<void> =
+  supabase || Platform.OS !== 'web'
+    ? Promise.resolve()
+    : connectorStore().then((c) => {
+        if (!c) return;
+        const createBooking = c.createBooking.bind(c);
+        active = Object.assign(c, {
+          createBooking: (b: Omit<Booking, 'id' | 'createdAt' | 'captain'>) => createBooking(b, newId()),
+        }) as unknown as Store;
+        mode = 'connector';
+        modeListeners.forEach((l) => l());
+      });
+
+export const getMode = () => mode;
+export function useMode(): Mode {
+  const [m, setM] = useState(mode);
+  useEffect(() => {
+    const l = () => setM(mode);
+    modeListeners.add(l);
+    l();
+    return () => {
+      modeListeners.delete(l);
+    };
+  }, []);
+  return m;
+}
+
+/** Every call waits until we know which store this build talks to. */
+export const store: Store = new Proxy({} as Store, {
+  get(_t, key: keyof Store) {
+    if (key === 'subscribe') {
+      return (fn: Listener) => {
+        let off = () => {};
+        let done = false;
+        ready.then(() => {
+          if (!done) off = active.subscribe(fn);
+        });
+        return () => {
+          done = true;
+          off();
+        };
+      };
+    }
+    if (key === 'demoApproveCaptain' && mode !== 'demo') return undefined;
+    return async (...args: unknown[]) => {
+      await ready;
+      return (active[key] as (...a: unknown[]) => unknown).apply(active, args);
+    };
+  },
+});

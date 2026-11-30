@@ -137,7 +137,11 @@ function Dashboard({ me }: { me: CaptainProfile }) {
 
   const summary = (b: Booking) => (
     <>
-      <Text bold style={{ fontSize: 16 }}>{destinationLabel(s, b.destination, i18n.language) || b.destinationLabel}</Text>
+      <Text bold style={{ color: colors.goldDeep, fontSize: 13 }}>{t(b.direction === 'dropoff' ? 'ui.dirDropoff' : 'ui.dirPickup')}</Text>
+      <Text bold style={{ fontSize: 16 }}>
+        {destinationLabel(s, b.destination, i18n.language) || b.destinationLabel}
+        {b.direction === 'dropoff' ? ` → ${t('ui.toAirport')}` : ''}
+      </Text>
       <Muted>{[b.flightNo, shortDate(b.pickupAt), b.terminal].filter(Boolean).join(' · ')}</Muted>
       <Muted>
         {b.passengers} {t('common.passengers')} · {b.bags} {t('common.bags')}
