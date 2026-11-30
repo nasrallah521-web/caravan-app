@@ -49,7 +49,7 @@ function Item({ c, onDone }: { c: CaptainRecord; onDone: () => void }) {
   const [err, setErr] = useState('');
   const cls = s.classes.find((x) => x.id === c.classId);
   const tooOld = cls && c.modelYear < cls.minModelYear;
-  const statusColor = c.approval === 'approved' ? colors.success : c.approval === 'rejected' ? colors.danger : colors.gold;
+  const statusColor = c.approval === 'approved' ? colors.success : c.approval === 'rejected' ? colors.danger : colors.goldDeep;
   const statusText = c.approval === 'approved' ? t('statusApproved') : c.approval === 'rejected' ? t('statusRejected') : t('statusPending');
 
   async function review(approval: 'approved' | 'rejected') {

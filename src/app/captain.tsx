@@ -99,11 +99,11 @@ function PendingReview({ me }: { me: CaptainProfile }) {
   return (
     <Screen>
       <Card style={{ backgroundColor: colors.green, borderColor: colors.green }}>
-        <Text bold style={{ color: colors.gold, fontSize: 18 }}>
+        <Text bold style={{ color: colors.white, fontSize: 18 }}>
           {rejected ? t('captain.rejectedTitle') : t('captain.pendingTitle')}
         </Text>
         <Text style={{ color: colors.sand }}>{rejected ? t('captain.rejectedNote') : t('captain.pendingNote')}</Text>
-        {me.approvalNote ? <Text style={{ color: colors.goldLight }}>{me.approvalNote}</Text> : null}
+        {me.approvalNote ? <Text style={{ color: '#FFE2CC' }}>{me.approvalNote}</Text> : null}
       </Card>
       <Card>
         <Text bold>{me.name}</Text>
@@ -168,7 +168,7 @@ function Dashboard({ me }: { me: CaptainProfile }) {
           accessibilityState={{ checked: online }}
           onPress={() => setOnline((x) => !x)}
           style={[styles.toggle, online && { backgroundColor: colors.gold }]}>
-          <Text bold style={{ color: online ? colors.green : colors.gold }}>
+          <Text bold style={{ color: online ? colors.onAccent : colors.white }}>
             {online ? `${t('captain.online')} · ${t('captain.goOffline')}` : `${t('captain.offline')} · ${t('captain.goOnline')}`}
           </Text>
         </Pressable>
@@ -179,7 +179,7 @@ function Dashboard({ me }: { me: CaptainProfile }) {
         const step = NEXT[b.status]!;
         return (
           <Card key={b.id} selected>
-            <Text bold style={{ color: colors.gold }}>{t(`status.${b.status}`)}</Text>
+            <Text bold style={{ color: colors.goldDeep }}>{t(`status.${b.status}`)}</Text>
             {summary(b)}
             <Muted>{b.customerName} · {b.customerPhone}</Muted>
             {b.notes ? <Muted>“{b.notes}”</Muted> : null}

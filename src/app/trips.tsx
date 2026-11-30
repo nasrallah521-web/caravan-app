@@ -30,12 +30,12 @@ export default function TripsScreen() {
         <Option key={b.id} selected={false} onPress={() => router.push({ pathname: '/booking/[id]', params: { id: b.id } })}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <Text bold style={{ flexShrink: 1 }}>{destinationLabel(s, b.destination, i18n.language) || b.destinationLabel}</Text>
-            <Text bold style={{ color: colors.green }}>{bookingAmount(b, s.currencies) ?? ''}</Text>
+            <Text bold style={{ color: colors.greenDeep }}>{bookingAmount(b, s.currencies) ?? ''}</Text>
           </View>
           <Muted>
             {t(b.direction === 'dropoff' ? 'ui.dirDropoff' : 'ui.dirPickup')} · {shortDate(b.pickupAt)} · {loc(s.classes.find((c) => c.id === b.classId)?.name, i18n.language)}
           </Muted>
-          <Text style={{ color: colors.gold }} bold>{t(`status.${b.status}`)}</Text>
+          <Text style={{ color: colors.goldDeep }} bold>{t(`status.${b.status}`)}</Text>
         </Option>
       ))}
     </Screen>

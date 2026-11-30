@@ -151,7 +151,7 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
 export function MenuLink({ title, note, href }: { title: string; note?: string; href: Parameters<typeof router.push>[0] }) {
   return (
     <Pressable accessibilityRole="link" onPress={() => router.push(href)} style={styles.menu}>
-      <Text bold style={{ fontSize: 16, color: colors.green }}>{title}</Text>
+      <Text bold style={{ fontSize: 16, color: colors.greenDeep }}>{title}</Text>
       {note ? <Text style={{ color: colors.danger, fontSize: 13 }}>{note}</Text> : null}
     </Pressable>
   );

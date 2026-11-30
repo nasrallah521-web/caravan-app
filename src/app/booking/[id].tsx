@@ -28,8 +28,8 @@ export default function BookingScreen() {
       <Muted>{t('trip.ref', { id: b.id.slice(0, 12) })}</Muted>
       <Card style={{ backgroundColor: colors.green, borderColor: colors.green }}>
         <Row>
-          {b.status === 'searching' ? <ActivityIndicator color={colors.gold} /> : null}
-          <Text bold style={{ color: colors.gold, fontSize: 18 }}>{t(`status.${b.status}`)}</Text>
+          {b.status === 'searching' ? <ActivityIndicator color={colors.white} /> : null}
+          <Text bold style={{ color: colors.white, fontSize: 18 }}>{t(`status.${b.status}`)}</Text>
         </Row>
         <Text style={{ color: colors.sand }}>{t('book.meetingPoint')}</Text>
       </Card>
@@ -63,7 +63,7 @@ export default function BookingScreen() {
         </Muted>
         <Row style={{ justifyContent: 'space-between' }}>
           <Text bold>{t('book.total')}</Text>
-          <Text bold style={{ color: colors.green, fontSize: 18 }}>{bookingAmount(b, s.currencies) ?? t('book.priceLater')}</Text>
+          <Text bold style={{ color: colors.greenDeep, fontSize: 18 }}>{bookingAmount(b, s.currencies) ?? t('book.priceLater')}</Text>
         </Row>
         <Muted>{b.paymentMethod === 'cash' ? t('book.cash') : t('book.online')}</Muted>
       </Card>

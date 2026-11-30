@@ -19,10 +19,10 @@ export default function ProfileScreen() {
       {rows.map(([icon, title, sub, href]) => (
         <Pressable key={title} accessibilityRole="button" onPress={() => router.push(href)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
           <View style={styles.icon}>
-            <Icon name={icon} size={21} color={colors.goldLight} />
+            <Icon name={icon} size={21} color={colors.white} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text bold style={{ color: colors.green, fontSize: 16 }}>{t(title)}</Text>
+            <Text bold style={{ color: colors.greenDeep, fontSize: 16 }}>{t(title)}</Text>
             <Muted>{sub}</Muted>
           </View>
           <View style={{ transform: [{ rotate: i18n.dir() === 'rtl' ? '90deg' : '-90deg' }] }}>
