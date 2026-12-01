@@ -7,12 +7,11 @@ on:
     branches: [main, claude/project-thread-6snmiy]
   workflow_dispatch:
 
-# Publishes with GitHub's own Pages deploy (Settings > Pages > Source:
-# GitHub Actions). The gh-pages branch copy is kept as a fallback source.
+# Pushes the built site to the gh-pages branch (Settings > Pages > Source:
+# Deploy from branch, gh-pages /). The github-pages environment refuses
+# Actions deploys here, so the deploy-pages action isn't used.
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -20,9 +19,6 @@ concurrency:
 
 jobs:
   build:
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     # The github-pages environment only lets main publish.
     if: github.ref_name == 'main' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
@@ -53,9 +49,3 @@ jobs:
           publish_dir: dist
           publish_branch: gh-pages
           force_orphan: true
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - id: deploy
-        uses: actions/deploy-pages@v4
