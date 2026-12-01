@@ -7,10 +7,10 @@ on:
     branches: [main, claude/project-thread-6snmiy]
   workflow_dispatch:
 
+# Publishes by pushing the built site to the gh-pages branch, which GitHub
+# serves as Pages without any settings change once the repo is public.
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -42,16 +42,9 @@ jobs:
       - run: npx expo export --platform web
       - name: Single-page app fallback
         run: cp dist/index.html dist/404.html && touch dist/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: peaceiris/actions-gh-pages@v4
         with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: dist
+          publish_branch: gh-pages
+          force_orphan: true
