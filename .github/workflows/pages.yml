@@ -23,8 +23,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    # GitHub only lets the default branch publish to Pages.
-    if: github.ref_name == github.event.repository.default_branch
+    # The github-pages environment only lets main publish.
+    if: github.ref_name == 'main' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     env:
       # Public values only. The publishable key is made to be shipped in
