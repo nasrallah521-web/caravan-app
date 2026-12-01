@@ -7,7 +7,6 @@ import { DevSettings, I18nManager, Platform } from 'react-native';
 
 import type { Localized } from '@/lib/types';
 
-import { adminAr, adminEn } from './admin';
 import ar from './locales/ar';
 import en from './locales/en';
 import he from './locales/he';
@@ -16,7 +15,7 @@ import ru from './locales/ru';
 
 /**
  * Translation files shipped with the app. To add a language: copy `en.ts`,
- * translate it, add it here and to LANGUAGE_NAMES, then enable it in the admin
+ * translate it, add it here and to LANGUAGE_NAMES, then enable it from the Speed One admin panel (cv_settings.data.languages)
  * settings (`languages`). Missing keys fall back to English.
  */
 export const RESOURCES = { ar, en, ja, ru, he } as const;
@@ -80,7 +79,7 @@ export async function initI18n() {
     resources: Object.fromEntries(
       Object.entries(RESOURCES).map(([k, v]) => [
         k,
-        { translation: v, admin: k === 'ar' ? adminAr : k === 'en' ? adminEn : {} },
+        { translation: v },
       ]),
     ),
     lng,

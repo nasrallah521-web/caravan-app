@@ -29,11 +29,6 @@ const make = (storageKey: string): SupabaseClient | null =>
 
 /** Tourist / captain session (anonymous until they register). */
 export const supabase = make('caravan-auth');
-/**
- * Admin session, kept apart so signing in as admin on the same device
- * doesn't replace the tourist/captain session (and the other way round).
- */
-export const supabaseAdmin = make('caravan-admin-auth');
 
 
 /** Every app user gets a session. Tourists start anonymous; captains too until approved. */

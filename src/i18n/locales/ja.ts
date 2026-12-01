@@ -124,7 +124,6 @@ const ja: Dict = {
     rejectedTitle: '承認されませんでした',
     rejectedNote: '管理者が申請を承認できませんでした。下のメモを確認して再申請してください。',
     editResubmit: '修正して再申請',
-    demoApprove: 'デモ：管理者として承認',
   },
   tabs: {
     home: "ホーム",
@@ -169,8 +168,6 @@ const ja: Dict = {
     profileSub: "設定とその他のモード",
     captainMode: "ドライバーモード",
     captainSub: "Caravanで運転：車両を登録",
-    adminMode: "管理",
-    adminSub: "料金・エリア・通貨・ドライバー承認",
     languageSub: "アプリの言語",
     about: "Caravan・カイロ空港送迎",
   },

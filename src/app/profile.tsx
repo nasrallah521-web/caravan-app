@@ -12,7 +12,6 @@ export default function ProfileScreen() {
   const rows: [IconName, string, string, Href][] = [
     ['globe', 'common.language', LANGUAGE_NAMES[i18n.language] ?? t('ui.languageSub'), '/language'],
     ['car', 'ui.captainMode', t('ui.captainSub'), '/captain'],
-    ['settings', 'ui.adminMode', t('ui.adminSub'), '/admin'],
   ];
   return (
     <Screen tabs>

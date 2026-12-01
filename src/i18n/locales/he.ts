@@ -124,7 +124,6 @@ const he: Dict = {
     rejectedTitle: 'לא אושר',
     rejectedNote: 'המנהל לא אישר את הבקשה. בדקו את ההערה למטה ושלחו שוב.',
     editResubmit: 'עריכה ושליחה מחדש',
-    demoApprove: 'הדגמה: אישור כמנהל',
   },
   tabs: {
     home: "בית",
@@ -169,8 +168,6 @@ const he: Dict = {
     profileSub: "הגדרות ומצבים נוספים",
     captainMode: "מצב נהג",
     captainSub: "נהגו עם Caravan: רשמו את הרכב",
-    adminMode: "ניהול",
-    adminSub: "מחירים, אזורים, מטבעות, אישור נהגים",
     languageSub: "שפת האפליקציה",
     about: "Caravan · הסעות משדה התעופה של קהיר",
   },
