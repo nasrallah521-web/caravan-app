@@ -1,0 +1,61 @@
+# Publishes the web version of the app (test link that opens on any phone)
+# to GitHub Pages: https://nasrallah521-web.github.io/caravan-app/
+name: Test link (GitHub Pages)
+
+on:
+  push:
+    branches: [main, claude/project-thread-6snmiy]
+  workflow_dispatch:
+
+# Publishes with GitHub's own Pages deploy (Settings > Pages > Source:
+# GitHub Actions). The gh-pages branch copy is kept as a fallback source.
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # The github-pages environment only lets main publish.
+    if: github.ref_name == 'main' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    env:
+      # Public values only. The publishable key is made to be shipped in
+      # browser code; data is protected by RLS on the cv_* tables.
+      # Never put the secret / service_role key here.
+      EXPO_PUBLIC_SUPABASE_URL: https://zeczzsohfxbumzeizntr.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_W_D5HvRsB1P6LDnWiQsSuw_ZFBA9ZZ3
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Serve from /caravan-app/
+        run: |
+          node -e "const f='app.json',j=require('./'+f);j.expo.experiments={...(j.expo.experiments||{}),baseUrl:'/caravan-app'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+      - run: npx expo export --platform web
+      - name: Single-page app fallback
+        run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: dist
+          publish_branch: gh-pages
+          force_orphan: true
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
