@@ -39,6 +39,7 @@ function Register({ onDone }: { onDone: () => void }) {
     tourismCardNo: '',
   });
   const [problems, setProblems] = useState<string[]>([]);
+  const [error, setError] = useState('');
   const set = <K extends keyof CaptainProfile>(k: K, v: CaptainProfile[K]) => setP((x) => ({ ...x, [k]: v }));
   const cls = s.classes.find((c) => c.id === p.classId);
 
@@ -47,8 +48,14 @@ function Register({ onDone }: { onDone: () => void }) {
     if (!p.name.trim() || !p.phone.trim() || !p.plate.trim()) found.unshift('basic');
     setProblems(found);
     if (found.length) return;
-    await store.saveCaptain(p);
-    onDone();
+    setError('');
+    try {
+      await store.saveCaptain(p);
+      onDone();
+    } catch (e) {
+      const err = e as Error & { code?: string };
+      setError(err.code === 'NOT_CONNECTED' ? t('common.notConnected') : String(err.message ?? e));
+    }
   }
 
   return (
@@ -85,6 +92,7 @@ function Register({ onDone }: { onDone: () => void }) {
             : t(`captain.problems.${x}`, { year: cls?.minModelYear })}
         </Text>
       ))}
+      {error ? <Text bold style={{ color: colors.danger }}>{error}</Text> : null}
       <Button title={t('captain.register')} onPress={submit} />
     </Screen>
   );

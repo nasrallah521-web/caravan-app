@@ -4,6 +4,8 @@ const ja: Dict = {
   brand: { tagline: 'Your Journey. Our Care.' },
   common: {
     connectedBanner: "テストリンク：本番データベース（Supabase）に接続中。",
+    notConnected: "Supabaseに未接続：ここでの操作はプラットフォームに保存されません。タップして再試行。",
+    notConnectedWhy: "パソコンのclaude.aiでリンクを開き、Supabaseを許可してください。",
     next: '次へ',
     back: '戻る',
     confirm: '確定',

@@ -4,6 +4,8 @@ const ru: Dict = {
   brand: { tagline: 'Your Journey. Our Care.' },
   common: {
     connectedBanner: "Тестовая ссылка: подключено к настоящей базе данных (Supabase).",
+    notConnected: "Нет подключения к Supabase: данные не сохраняются на платформе. Нажмите, чтобы повторить.",
+    notConnectedWhy: "Откройте ссылку в claude.ai на компьютере и разрешите Supabase.",
     next: 'Далее',
     back: 'Назад',
     confirm: 'Подтвердить',

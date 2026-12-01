@@ -253,7 +253,7 @@ class SupabaseStore implements Store {
  *   through the viewer's Supabase connector.
  * - `demo`: nothing connected; data stays on this device.
  */
-export type Mode = 'live' | 'connector' | 'demo';
+export type Mode = 'live' | 'connector' | 'demo' | 'disconnected';
 
 let mode: Mode = supabase ? 'live' : 'demo';
 let active: Store = supabase ? new SupabaseStore() : new DemoStore();
@@ -262,8 +262,17 @@ const modeListeners = new Set<Listener>();
 const ready: Promise<void> =
   supabase || Platform.OS !== 'web'
     ? Promise.resolve()
-    : connectorStore().then((c) => {
-        if (!c) return;
+    : connectorStore().then((res) => {
+        if (!res.store) {
+          // Test-link build that couldn't reach Supabase: say so, never save on the device.
+          if (res.problem) {
+            problem = res.problem;
+            mode = 'disconnected';
+            modeListeners.forEach((l) => l());
+          }
+          return;
+        }
+        const c = res.store;
         const createBooking = c.createBooking.bind(c);
         active = Object.assign(c, {
           createBooking: (b: Omit<Booking, 'id' | 'createdAt' | 'captain'>) => createBooking(b, newId()),
@@ -272,7 +281,11 @@ const ready: Promise<void> =
         modeListeners.forEach((l) => l());
       });
 
+let problem: string | null = null;
+/** Why the test link isn't connected (a connector error code), if it isn't. */
+export const getProblem = () => problem;
 export const getMode = () => mode;
+const WRITES: (keyof Store)[] = ['createBooking', 'cancelBooking', 'acceptBooking', 'setStatus', 'saveCaptain'];
 export function useMode(): Mode {
   const [m, setM] = useState(mode);
   useEffect(() => {
@@ -304,6 +317,9 @@ export const store: Store = new Proxy({} as Store, {
     }
     return async (...args: unknown[]) => {
       await ready;
+      if (mode === 'disconnected' && WRITES.includes(key) && args[0] !== null) {
+        throw Object.assign(new Error('NOT_CONNECTED'), { code: 'NOT_CONNECTED' });
+      }
       return (active[key] as (...a: unknown[]) => unknown).apply(active, args);
     };
   },

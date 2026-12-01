@@ -4,6 +4,8 @@ const ar: Dict = {
   brand: { tagline: 'رحلتك علينا' },
   common: {
     connectedBanner: "لينك التجربة: متصل بقاعدة البيانات الحقيقية (Supabase).",
+    notConnected: "مش متصل بـ Supabase: أي حاجة تعملها هنا مش هتتسجل في المنصة. دوس هنا عشان تحاول تاني.",
+    notConnectedWhy: "افتح اللينك من claude.ai على الكمبيوتر، ووافق على Supabase لما يسألك.",
     next: 'التالي',
     back: 'رجوع',
     confirm: 'تأكيد',
