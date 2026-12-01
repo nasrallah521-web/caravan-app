@@ -8,14 +8,13 @@
  * Only the person who owns the Supabase connector can use it, and it only
  * exists in the preview build (EXPO_PUBLIC_CONNECTOR_PROJECT is set there).
  */
-import type { AppSettings, ApprovalStatus, Booking, BookingStatus, CaptainProfile, CaptainRecord } from './types';
+import type { AppSettings, ApprovalStatus, Booking, BookingStatus, CaptainProfile } from './types';
 
 type Listener = () => void;
 type Mcp = { callTool(server: string, tool: string, input?: unknown, opts?: unknown): Promise<{ payload?: unknown; content?: { type: string; text?: string }[] }> };
 
 const SERVER = 'Supabase';
 const UID_KEY = 'caravan.connector.uid';
-const ADMIN_KEY = 'caravan.connector.admin';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const lit = (v: unknown) => `'${String(v ?? '').replace(/\u0000/g, '').replace(/'/g, "''")}'`;
@@ -82,7 +81,6 @@ const fromRow = (r: Row): Booking => ({
 
 export class ConnectorStore {
   private listeners = new Set<Listener>();
-  private adminId: string | null = null;
 
   constructor(
     private mcp: Mcp,
@@ -121,20 +119,6 @@ export class ConnectorStore {
     local.set(UID_KEY, String(r));
     return String(r);
   }
-  private async admin(): Promise<string> {
-    if (local.get(ADMIN_KEY) !== '1') throw new Error('not allowed');
-    if (!this.adminId) {
-      const [id] = await this.sql(
-        null,
-        `select id as r from public.profiles where role in ('super_admin', 'platform_staff') and is_active
-         order by (role = 'super_admin') desc limit 1`,
-      );
-      if (!id) throw new Error('not allowed');
-      this.adminId = String(id);
-    }
-    return this.adminId;
-  }
-
   /** First call: proves the connector works (and asks the viewer once). */
   async probe() {
     await this.sql(null, `select 1 as r`);
@@ -144,15 +128,6 @@ export class ConnectorStore {
   async loadSettings(): Promise<Partial<AppSettings> | null> {
     const [d] = await this.sql(null, `select data as r from public.cv_settings where id = 1`);
     return (d as Partial<AppSettings>) ?? null;
-  }
-  async saveSettings(next: AppSettings) {
-    const uid = await this.admin();
-    const [ok] = await this.sql(
-      uid,
-      `update public.cv_settings set data = ${json(next)}, updated_at = now(), updated_by = auth.uid()
-       where id = 1 and public.is_platform() returning true as r`,
-    );
-    if (!ok) throw new Error('not allowed');
   }
 
   // ---- bookings
@@ -224,45 +199,6 @@ export class ConnectorStore {
     await this.sql(
       await this.me(),
       `select true as r from (select public.cv_submit_captain(auth.uid(), ${lit(c.classId)}, ${json(profile)})) x`,
-    );
-    this.changed();
-  }
-
-  // ---- admin: the connector's owner already has full access to this database,
-  // so the admin screens act as the platform's admin account.
-  async isAdmin() {
-    if (local.get(ADMIN_KEY) !== '1') return false;
-    try {
-      const uid = await this.admin();
-      const [ok] = await this.sql(uid, `select public.cv_is_admin() as r`);
-      return ok === true;
-    } catch {
-      return false;
-    }
-  }
-  async adminSignIn() {
-    local.set(ADMIN_KEY, '1');
-    this.changed();
-  }
-  async adminSignOut() {
-    local.set(ADMIN_KEY, null);
-    this.changed();
-  }
-  async listCaptains(): Promise<CaptainRecord[]> {
-    const [r] = await this.sql(
-      await this.admin(),
-      `select coalesce(json_agg(json_build_object('id', user_id, 'createdAt', created_at, 'profile', profile,
-         'approval', approval, 'note', approval_note) order by created_at desc), '[]'::json) as r
-       from public.cv_captains where public.is_platform()`,
-    );
-    return ((r as { id: string; createdAt: string; profile: CaptainProfile; approval: ApprovalStatus; note: string | null }[]) ?? []).map(
-      (x) => ({ ...x.profile, id: x.id, createdAt: x.createdAt, approval: x.approval, approvalNote: x.note ?? undefined }),
-    );
-  }
-  async reviewCaptain(id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string) {
-    await this.sql(
-      await this.admin(),
-      `select true as r from (select public.cv_review_captain(${uuid(id)}, ${lit(approval)}, ${note ? lit(note) : 'null'})) x`,
     );
     this.changed();
   }

@@ -111,9 +111,6 @@ function PendingReview({ me }: { me: CaptainProfile }) {
           {loc(s.classes.find((c) => c.id === me.classId)?.name, i18n.language)} · {me.vehicleModel} {me.modelYear} · {me.plate}
         </Muted>
       </Card>
-      {store.demoApproveCaptain && !rejected ? (
-        <Button variant="secondary" title={t('captain.demoApprove')} onPress={() => store.demoApproveCaptain!()} />
-      ) : null}
       <Button variant="secondary" title={rejected ? t('captain.editResubmit') : t('captain.logout')} onPress={() => store.saveCaptain(null)} />
     </Screen>
   );

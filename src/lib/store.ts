@@ -10,8 +10,8 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { connectorStore } from './connector';
-import { ensureSession, supabase, supabaseAdmin } from './supabase';
-import type { AppSettings, ApprovalStatus, Booking, BookingStatus, CaptainProfile, CaptainRecord } from './types';
+import { ensureSession, supabase } from './supabase';
+import type { AppSettings, Booking, BookingStatus, CaptainProfile } from './types';
 
 type Listener = () => void;
 
@@ -28,20 +28,11 @@ export interface Store {
   getCaptain(): Promise<CaptainProfile | null>;
   /** Submit captain + vehicle for admin review. Always saved as `pending`. */
   saveCaptain(c: CaptainProfile | null): Promise<void>;
-  /** Demo only: pretend the admin approved the application. */
-  demoApproveCaptain?(): Promise<void>;
   subscribe(fn: Listener): () => void;
 
-  // ---- settings (read by everyone, saved by an admin)
+  // ---- settings: read-only here. Captain approval and every setting are
+  // managed from the Speed One admin panel, never from this app.
   loadSettings(): Promise<Partial<AppSettings> | null>;
-  saveSettings(next: AppSettings): Promise<void>;
-
-  // ---- admin (platform staff only; enforced on the server)
-  isAdmin(): Promise<boolean>;
-  adminSignIn(email: string, password: string): Promise<void>;
-  adminSignOut(): Promise<void>;
-  listCaptains(): Promise<CaptainRecord[]>;
-  reviewCaptain(id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string): Promise<void>;
 }
 
 const newId = () => {
@@ -127,40 +118,6 @@ class DemoStore implements Store {
       return null;
     }
   }
-  async saveSettings(next: AppSettings) {
-    await AsyncStorage.setItem(this.settingsKey, JSON.stringify(next));
-  }
-  private adminKey = 'caravan.demo.admin';
-  async isAdmin() {
-    try {
-      return (await AsyncStorage.getItem(this.adminKey)) === '1';
-    } catch {
-      return false;
-    }
-  }
-  async adminSignIn() {
-    // Demo: any email/password opens the admin screens on this device.
-    await AsyncStorage.setItem(this.adminKey, '1');
-    this.listeners.forEach((l) => l());
-  }
-  async adminSignOut() {
-    await AsyncStorage.removeItem(this.adminKey);
-    this.listeners.forEach((l) => l());
-  }
-  async listCaptains() {
-    const c = await this.getCaptain();
-    return c ? [{ ...c, id: 'local', createdAt: new Date().toISOString() }] : [];
-  }
-  async reviewCaptain(_id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string) {
-    const c = await this.getCaptain();
-    if (c) await AsyncStorage.setItem(this.captainKey, JSON.stringify({ ...c, approval, approvalNote: note || undefined }));
-    this.listeners.forEach((l) => l());
-  }
-  async demoApproveCaptain() {
-    const c = await this.getCaptain();
-    if (c) await AsyncStorage.setItem(this.captainKey, JSON.stringify({ ...c, approval: 'approved' }));
-    this.listeners.forEach((l) => l());
-  }
   subscribe(fn: Listener) {
     this.listeners.add(fn);
     return () => {
@@ -194,21 +151,11 @@ const fromRow = (r: Row): Booking => ({
 
 class SupabaseStore implements Store {
   private db = supabase!;
-  private adminDb = supabaseAdmin!;
 
   async loadSettings() {
     const { data, error } = await this.db.from('cv_settings').select('data').eq('id', 1).maybeSingle();
     if (error) throw error;
     return (data?.data as Partial<AppSettings> | undefined) ?? null;
-  }
-  async saveSettings(next: AppSettings) {
-    const { data, error } = await this.adminDb
-      .from('cv_settings')
-      .update({ data: next, updated_at: new Date().toISOString() })
-      .eq('id', 1)
-      .select('id');
-    if (error) throw error;
-    if (!data?.length) throw new Error('not allowed');
   }
 
   private async rows(q: PromiseLike<{ data: unknown; error: unknown }>): Promise<Booking[]> {
@@ -287,37 +234,6 @@ class SupabaseStore implements Store {
     const { error } = await this.db.rpc('cv_submit_captain', { p_user_id: uid, p_class_id: c.classId, p_profile: profile });
     if (error) throw error;
   }
-  async isAdmin() {
-    const { data: sess } = await this.adminDb.auth.getSession();
-    if (!sess.session || sess.session.user.is_anonymous) return false;
-    const { data, error } = await this.adminDb.rpc('cv_is_admin');
-    return !error && data === true;
-  }
-  async adminSignIn(email: string, password: string) {
-    const { error } = await this.adminDb.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-  }
-  async adminSignOut() {
-    await this.adminDb.auth.signOut();
-  }
-  async listCaptains() {
-    const { data, error } = await this.adminDb
-      .from('cv_captains')
-      .select('user_id, created_at, profile, approval, approval_note')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return (data ?? []).map((r) => ({
-      ...(r.profile as CaptainProfile),
-      id: r.user_id as string,
-      createdAt: r.created_at as string,
-      approval: r.approval as ApprovalStatus,
-      approvalNote: (r.approval_note as string | null) ?? undefined,
-    }));
-  }
-  async reviewCaptain(id: string, approval: Exclude<ApprovalStatus, 'pending'>, note: string) {
-    const { error } = await this.adminDb.rpc('cv_review_captain', { p_user_id: id, p_approval: approval, p_note: note || null });
-    if (error) throw error;
-  }
   subscribe(fn: Listener) {
     const ch = this.db
       .channel('cv_bookings')
@@ -386,7 +302,6 @@ export const store: Store = new Proxy({} as Store, {
         };
       };
     }
-    if (key === 'demoApproveCaptain' && mode !== 'demo') return undefined;
     return async (...args: unknown[]) => {
       await ready;
       return (active[key] as (...a: unknown[]) => unknown).apply(active, args);

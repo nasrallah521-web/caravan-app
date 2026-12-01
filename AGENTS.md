@@ -45,6 +45,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - Owner writes Egyptian Arabic and is not technical. Product decisions live in README.md.
 - Business rules (classes, prices, commission, currencies, languages, captain requirements) come from admin settings (`cv_settings`), never hard-coded. `src/config/defaults.ts` is sample data for demo mode only.
 - Captains and vehicles always start `pending` and only a platform admin approves them.
+- **Read `docs/speed-one-agreement.md` first.** All admin (captain approval, settings, bookings) lives in the Speed One admin panel. The app has no admin screens or admin powers. New tables start with `cv_` and have RLS; never rename a table or column without logging it there.
 - The repo is public: never commit keys. Only `EXPO_PUBLIC_SUPABASE_URL` / anon key, via `.env` (git-ignored).
 - The Supabase project is the live Speed One platform. Do not apply migrations to production without the owner's explicit approval.
 - Keep `src/lib/pricing.ts` and `cv_create_booking` (SQL) in sync; `npm test` covers the TS side.

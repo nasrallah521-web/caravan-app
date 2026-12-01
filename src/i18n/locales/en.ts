@@ -122,7 +122,6 @@ const en = {
     rejectedTitle: 'Not approved',
     rejectedNote: 'The admin could not approve your application. Check the note below, then submit again.',
     editResubmit: 'Edit and submit again',
-    demoApprove: 'Demo: approve as admin',
   },
   tabs: {
     home: "Home",
@@ -167,8 +166,6 @@ const en = {
     profileSub: "Settings and other modes",
     captainMode: "Captain mode",
     captainSub: "Drive with Caravan: register your vehicle",
-    adminMode: "Admin",
-    adminSub: "Prices, places, currencies, captain approval",
     languageSub: "App language",
     about: "Caravan · Cairo airport transfers",
   },
