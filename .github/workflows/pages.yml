@@ -1,0 +1,57 @@
+# Publishes the web version of the app (test link that opens on any phone)
+# to GitHub Pages: https://nasrallah521-web.github.io/caravan-app/
+name: Test link (GitHub Pages)
+
+on:
+  push:
+    branches: [main, claude/project-thread-6snmiy]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # GitHub only lets the default branch publish to Pages.
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    env:
+      # Public values only. The publishable key is made to be shipped in
+      # browser code; data is protected by RLS on the cv_* tables.
+      # Never put the secret / service_role key here.
+      EXPO_PUBLIC_SUPABASE_URL: https://zeczzsohfxbumzeizntr.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_W_D5HvRsB1P6LDnWiQsSuw_ZFBA9ZZ3
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Serve from /caravan-app/
+        run: |
+          node -e "const f='app.json',j=require('./'+f);j.expo.experiments={...(j.expo.experiments||{}),baseUrl:'/caravan-app'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+      - run: npx expo export --platform web
+      - name: Single-page app fallback
+        run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
