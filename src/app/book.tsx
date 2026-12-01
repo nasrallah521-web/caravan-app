@@ -17,10 +17,6 @@ import { colors, shadow, space } from '@/theme';
 const STEPS = ['stepTrip', 'stepGroup', 'stepPay', 'stepReview'] as const;
 const MAX_GROUP = 120;
 
-function notify(msg: string) {
-  if (Platform.OS === 'web') console.warn(msg);
-  else Alert.alert(msg);
-}
 
 export default function BookScreen() {
   const { t, i18n } = useTranslation();
@@ -47,6 +43,12 @@ export default function BookScreen() {
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  // Shown above the buttons (alerts don't show on the web).
+  const [msg, setMsg] = useState('');
+  const notify = (m: string) => {
+    setMsg(m);
+    if (Platform.OS !== 'web') Alert.alert(m);
+  };
 
   const destination: Destination | null =
     dest?.kind === 'other' ? { kind: 'other', address: otherAddress.trim() } : dest;
@@ -84,6 +86,7 @@ export default function BookScreen() {
   function next() {
     const m = missingFields();
     if (m.length) return notify(t('book.missing', { fields: m.join('، ') }));
+    setMsg('');
     setStep((x) => Math.min(x + 1, STEPS.length - 1));
   }
 
@@ -116,7 +119,8 @@ export default function BookScreen() {
       });
       router.replace({ pathname: '/booking/[id]', params: { id: b.id } });
     } catch (e) {
-      notify(String((e as Error).message ?? e));
+      const err = e as Error & { code?: string };
+      notify(err.code === 'NOT_CONNECTED' ? t('common.notConnected') : String(err.message ?? e));
     } finally {
       setSaving(false);
     }
@@ -320,6 +324,7 @@ export default function BookScreen() {
       )}
 
       <View style={{ gap: space(3), marginTop: space(2) }}>
+        {msg ? <Text bold style={{ color: colors.danger }}>{msg}</Text> : null}
         {step < STEPS.length - 1 ? (
           <Button title={t('common.next')} icon="arrow" onPress={next} />
         ) : (

@@ -2,6 +2,8 @@ const en = {
   brand: { tagline: 'Your Journey. Our Care.' },
   common: {
     connectedBanner: "Test link: connected to the real database (Supabase).",
+    notConnected: "Not connected to Supabase: nothing you do here is saved to the platform. Tap to retry.",
+    notConnectedWhy: "Open the link in claude.ai on a computer and allow Supabase when asked.",
     next: 'Next',
     back: 'Back',
     confirm: 'Confirm',

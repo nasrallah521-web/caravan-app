@@ -4,6 +4,8 @@ const he: Dict = {
   brand: { tagline: 'Your Journey. Our Care.' },
   common: {
     connectedBanner: "קישור בדיקה: מחובר למסד הנתונים האמיתי (Supabase).",
+    notConnected: "לא מחובר ל-Supabase: שום דבר כאן לא נשמר בפלטפורמה. הקישו כדי לנסות שוב.",
+    notConnectedWhy: "פתחו את הקישור ב-claude.ai במחשב ואשרו את Supabase כשתתבקשו.",
     next: 'הבא',
     back: 'חזרה',
     confirm: 'אישור',

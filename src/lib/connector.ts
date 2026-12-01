@@ -57,7 +57,10 @@ function rowsOf(res: { payload?: unknown; content?: { type: string; text?: strin
 function cleanError(e: unknown): Error {
   const msg = String((e as { message?: string })?.message ?? e);
   const m = /ERROR:\s+\w+:\s+([^\n"\\]+)/.exec(msg);
-  return new Error(m ? m[1].trim() : msg);
+  return Object.assign(new Error(m ? m[1].trim() : msg), {
+    code: (e as { code?: string })?.code,
+    retryable: (e as { retryable?: boolean })?.retryable,
+  });
 }
 
 type Row = {
@@ -212,23 +215,40 @@ export class ConnectorStore {
 }
 
 /** Returns the connector store when this page runs in claude.ai with the Supabase connector. */
-export async function connectorStore(): Promise<ConnectorStore | null> {
+export type ConnectorResult = { store: ConnectorStore } | { store: null; problem: string | null };
+
+/**
+ * `problem` is null when this build isn't a test-link build; otherwise it says
+ * why the connector couldn't be used (shown to the tester, never silent).
+ */
+export async function connectorStore(): Promise<ConnectorResult> {
   const project = process.env.EXPO_PUBLIC_CONNECTOR_PROJECT;
-  if (!project || typeof window === 'undefined') return null;
+  if (!project || typeof window === 'undefined') return { store: null, problem: null };
   type Host = { claude?: { use?: (n: string) => Promise<unknown> } };
   // The claude.ai viewer adds `window.claude`; give it a moment on slow loads.
-  for (let i = 0; i < 10 && typeof (window as Host).claude?.use !== 'function'; i++) {
+  for (let i = 0; i < 30 && typeof (window as Host).claude?.use !== 'function'; i++) {
     await new Promise((r) => setTimeout(r, 150));
   }
   const claude = (window as Host).claude;
-  if (typeof claude?.use !== 'function') return null;
+  if (typeof claude?.use !== 'function') return { store: null, problem: 'no_host' };
+  let mcp: Mcp | null = null;
   try {
-    const mcp = (await claude.use('mcp')) as Mcp | null;
-    if (!mcp) return null;
-    const s = new ConnectorStore(mcp, project);
-    await s.probe();
-    return s;
+    mcp = (await claude.use('mcp')) as Mcp | null;
   } catch {
-    return null;
+    mcp = null;
   }
+  if (!mcp) return { store: null, problem: 'no_mcp' };
+  const s = new ConnectorStore(mcp, project);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await s.probe();
+      return { store: s };
+    } catch (e) {
+      const code = (e as { code?: string })?.code ?? '';
+      const retry = (e as { retryable?: boolean })?.retryable === true;
+      if (!retry || attempt === 1) return { store: null, problem: code || String((e as Error)?.message ?? e).slice(0, 120) };
+      await new Promise((r) => setTimeout(r, 800 + Math.random() * 700));
+    }
+  }
+  return { store: null, problem: 'unknown' };
 }

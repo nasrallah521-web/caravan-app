@@ -18,7 +18,7 @@ import { router, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
-import { useMode } from '@/lib/store';
+import { getProblem, useMode } from '@/lib/store';
 import { colors, fonts, goldGradient, radius, shadow, space } from '@/theme';
 
 import { Icon, type IconName } from './icons';
@@ -62,6 +62,16 @@ export function Screen({ children, scroll = true, tabs = false }: { children: Re
 export function ModeBanner({ mode }: { mode: ReturnType<typeof useMode> }) {
   const { t } = useTranslation();
   if (mode === 'live') return null;
+  if (mode === 'disconnected') {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => globalThis.location?.reload()} style={[styles.demo, styles.offline]}>
+        <Text bold style={[styles.demoText, { color: colors.white }]}>{t('common.notConnected')}</Text>
+        <Text style={[styles.demoText, { color: colors.white, fontSize: 11 }]}>
+          {t('common.notConnectedWhy')} ({getProblem()})
+        </Text>
+      </Pressable>
+    );
+  }
   return (
     <View style={[styles.demo, mode === 'connector' && styles.connected]}>
       <Text style={[styles.demoText, mode === 'connector' && { color: colors.sand }]}>
@@ -278,6 +288,7 @@ const styles = StyleSheet.create({
   screenContent: { padding: space(4), gap: space(4), paddingBottom: space(10) },
   demo: { backgroundColor: '#FFE2CC', paddingVertical: 6, paddingHorizontal: space(4) },
   connected: { backgroundColor: colors.greenSoft },
+  offline: { backgroundColor: colors.danger, paddingVertical: 8, gap: 2 },
   demoText: { color: colors.ink, fontSize: 12, textAlign: 'center' },
   tabBar: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border },
   tabRow: { flexDirection: 'row', paddingTop: 8, paddingBottom: 6 },
