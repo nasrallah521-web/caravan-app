@@ -1,10 +1,12 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Chip, Field, Label, Muted, Row, Screen, Text, Title } from '@/components/ui';
 import { loc } from '@/i18n';
 import { bookingAmount, destinationLabel, money, shortDate } from '@/lib/format';
+import { flightStatusUrl } from '@/lib/flight';
 import { captainProblems } from '@/lib/pricing';
 import { useSettings } from '@/lib/settings';
 import { store } from '@/lib/store';
@@ -150,6 +152,7 @@ function Dashboard({ me }: { me: CaptainProfile }) {
       <Muted>{[b.flightNo, shortDate(b.pickupAt), b.terminal].filter(Boolean).join(' · ')}</Muted>
       <Muted>
         {b.passengers} {t('common.passengers')} · {b.bags} {t('common.bags')}
+        {(b.vehiclesInLeg ?? 1) > 1 ? ` · ${t('plan.vehicleOf', { n: b.vehicleNo, total: b.vehiclesInLeg })}` : ''}
         {b.vehicles > 1 ? ` · ${t('book.vehiclesNeeded', { count: b.vehicles })}` : ''}
       </Muted>
       {b.quote ? (
@@ -182,16 +185,26 @@ function Dashboard({ me }: { me: CaptainProfile }) {
       {active.length > 0 && <Title>{t('captain.current')}</Title>}
       {active.map((b) => {
         const step = NEXT[b.status]!;
+        const meeting = b.direction !== 'dropoff' && (b.status === 'accepted' || b.status === 'arrived');
+        const label = b.direction === 'dropoff' && b.status === 'accepted' ? 'plan.markArrivedAddress' : step.label;
         return (
           <Card key={b.id} selected>
-            <Text bold style={{ color: colors.goldDeep }}>{t(`status.${b.status}`)}</Text>
+            <Text bold style={{ color: colors.goldDeep }}>
+              {b.direction === 'dropoff' && b.status === 'arrived' ? t('plan.arrivedAddress') : t(`status.${b.status}`)}
+            </Text>
             {summary(b)}
             <Muted>{b.customerName} · {b.customerPhone}</Muted>
             {b.notes ? <Muted>“{b.notes}”</Muted> : null}
             {b.paymentMethod === 'cash' && bookingAmount(b, s.currencies) ? (
               <Text bold style={{ color: colors.danger }}>{t('captain.collectCash', { amount: bookingAmount(b, s.currencies) })}</Text>
             ) : null}
-            <Button title={t(step.label)} onPress={() => store.setStatus(b.id, step.to)} />
+            {meeting ? (
+              <Button variant="secondary" icon="people" title={t('plan.showSign')} onPress={() => router.push({ pathname: '/sign/[id]', params: { id: b.id } })} />
+            ) : null}
+            {meeting && b.flightNo ? (
+              <Button variant="secondary" icon="plane" title={t('plan.trackFlight')} onPress={() => Linking.openURL(flightStatusUrl(b.flightNo))} />
+            ) : null}
+            <Button title={t(label)} onPress={() => store.setStatus(b.id, step.to)} />
           </Card>
         );
       })}

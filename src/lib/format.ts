@@ -1,6 +1,10 @@
 import { loc } from '@/i18n';
 
+import { cairoLabel } from './cairoTime';
 import type { AppSettings, Booking, Currency, Destination } from './types';
+
+/** Keeps dates like 2026-12-24 14:30 in order inside Arabic and Hebrew text. */
+export const ltr = (s: string) => (s ? `\u2066${s}\u2069` : '');
 
 export function money(amount: number, c: Pick<Currency, 'code' | 'symbol'>): string {
   const n = Math.round(amount).toLocaleString('en-US');
@@ -19,10 +23,5 @@ export function bookingAmount(b: Booking, currencies: Currency[]): string | null
   return money(b.amountInCurrency, c);
 }
 
-export function shortDate(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+/** Trip time as shown to everyone: Cairo local time. */
+export const shortDate = (iso: string | null) => ltr(cairoLabel(iso));

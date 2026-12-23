@@ -5,6 +5,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { DevSettings, I18nManager, Platform } from 'react-native';
 
+import brand from '@/config/brand.json';
 import type { Localized } from '@/lib/types';
 
 import ar from './locales/ar';
@@ -79,7 +80,7 @@ export async function initI18n() {
     resources: Object.fromEntries(
       Object.entries(RESOURCES).map(([k, v]) => [
         k,
-        { translation: v },
+        { translation: { ...v, brand: { ...v.brand, name: k === 'ar' ? brand.nameAr : brand.name } } },
       ]),
     ),
     lng,

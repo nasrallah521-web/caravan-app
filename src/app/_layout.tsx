@@ -60,6 +60,7 @@ function Screens() {
       <Stack.Screen name="support" options={{ title: t('tabs.support'), ...tab }} />
       <Stack.Screen name="profile" options={{ title: t('tabs.profile'), ...tab }} />
       <Stack.Screen name="booking/[id]" options={{ title: t('trip.title') }} />
+      <Stack.Screen name="sign/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="captain" options={{ title: t('captain.title') }} />
     </Stack>
   );
