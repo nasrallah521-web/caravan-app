@@ -133,6 +133,14 @@ export type Booking = {
   customerPhone: string;
   notes: string;
   captain: { name: string; phone: string; plate: string; vehicle: string } | null;
+  /** Name the captain shows on the welcome sign. Falls back to `customerName`. */
+  signName?: string;
+  /** Shared by the bookings of one trip (several vehicles and/or the way back). */
+  groupId?: string;
+  leg?: 'outbound' | 'return';
+  /** This booking is vehicle `vehicleNo` of `vehiclesInLeg`. */
+  vehicleNo?: number;
+  vehiclesInLeg?: number;
 };
 
 /** Every captain + vehicle starts as `pending` and only an admin can approve it. */

@@ -35,7 +35,10 @@ export default function TripsScreen() {
           <Muted>
             {t(b.direction === 'dropoff' ? 'ui.dirDropoff' : 'ui.dirPickup')} · {shortDate(b.pickupAt)} · {loc(s.classes.find((c) => c.id === b.classId)?.name, i18n.language)}
           </Muted>
-          <Text style={{ color: colors.goldDeep }} bold>{t(`status.${b.status}`)}</Text>
+          <Text style={{ color: colors.goldDeep }} bold>
+            {t(`status.${b.status}`)}
+            {(b.vehiclesInLeg ?? 1) > 1 ? ` · ${t('plan.vehicleOf', { n: b.vehicleNo, total: b.vehiclesInLeg })}` : ''}
+          </Text>
         </Option>
       ))}
     </Screen>

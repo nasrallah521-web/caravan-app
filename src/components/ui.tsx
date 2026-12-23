@@ -18,6 +18,7 @@ import { router, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
+import brand from '@/config/brand.json';
 import { getProblem, useMode } from '@/lib/store';
 import { colors, fonts, goldGradient, radius, shadow, space } from '@/theme';
 
@@ -268,7 +269,7 @@ export function Logo({ size = 40 }: { size?: number }) {
         <Path d="M26 46c6-14 22-25 46-28" stroke={colors.greenDeep} strokeWidth={1.6} strokeDasharray="4 4" fill="none" />
         <Path d="M84 13l20-9 4 2-12 9 6 5-3 2-8-4-7 3z" fill="url(#g)" />
       </Svg>
-      <RNText style={{ fontFamily: fonts.brand, fontSize: size, letterSpacing: size / 8, color: colors.white }}>CARAVAN</RNText>
+      <RNText style={{ fontFamily: fonts.brand, fontSize: size, letterSpacing: size / 8, color: colors.white }}>{brand.name.toUpperCase()}</RNText>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 18, height: 1, backgroundColor: colors.gold }} />
         <RNText style={{ fontFamily: fonts.brandSemi, fontSize: Math.max(12, size / 2.8), color: colors.sand }}>Your Journey. Our Care.</RNText>

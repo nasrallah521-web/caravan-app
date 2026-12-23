@@ -7,10 +7,13 @@ import { Icon } from '@/components/icons';
 import { vehicleImage } from '@/components/vehicles';
 import { Button, Card, Chip, Field, Label, Muted, Option, Row, Screen, Stepper, Text, Title } from '@/components/ui';
 import { loc } from '@/i18n';
-import { destinationLabel, money } from '@/lib/format';
-import { convert, quote, recommendClass, scaleQuote, vehiclesNeeded } from '@/lib/pricing';
+import { destinationLabel, ltr, money } from '@/lib/format';
+import { cairoToIso } from '@/lib/cairoTime';
+import { fleetOptions, isMixed, sameFleet, splitGroup, type Fleet } from '@/lib/fleet';
+import { normalizeFlight } from '@/lib/flight';
+import { convert, fittingClasses, quote, scaleQuote, vehiclesNeeded } from '@/lib/pricing';
 import { useSettings } from '@/lib/settings';
-import { store } from '@/lib/store';
+import { createTrip, type NewBooking } from '@/lib/trip';
 import type { Destination, PaymentMethod, Quote } from '@/lib/types';
 import { colors, shadow, space } from '@/theme';
 
@@ -36,11 +39,16 @@ export default function BookScreen() {
   const [otherAddress, setOtherAddress] = useState('');
   const [pax, setPax] = useState(Math.min(MAX_GROUP, Math.max(1, Number(p.pax) || 2)));
   const [bags, setBags] = useState(2);
-  const [classId, setClassId] = useState<string | null>(null);
+  const [chosenFleet, setChosenFleet] = useState<Fleet | null>(null);
+  const [roundTrip, setRoundTrip] = useState(false);
+  const [backDate, setBackDate] = useState('');
+  const [backTime, setBackTime] = useState('');
+  const [backFlight, setBackFlight] = useState('');
   const [currency, setCurrency] = useState(s.currencies.find((c) => c.code === 'USD')?.code ?? s.currencies[0].code);
   const [method, setMethod] = useState<PaymentMethod>(s.paymentMethods[0] ?? 'cash');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [signName, setSignName] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   // Shown above the buttons (alerts don't show on the web).
@@ -52,27 +60,61 @@ export default function BookScreen() {
 
   const destination: Destination | null =
     dest?.kind === 'other' ? { kind: 'other', address: otherAddress.trim() } : dest;
+  const pickup = direction === 'pickup';
+  const withReturn = pickup && roundTrip;
 
   const classes = useMemo(() => s.classes.filter((c) => c.active).sort((a, b) => a.sort - b.sort), [s.classes]);
-  const recommended = recommendClass(classes, pax, bags);
-  const chosenClass = classes.find((c) => c.id === (classId ?? recommended?.id)) ?? null;
-  const vehicles = chosenClass ? vehiclesNeeded(chosenClass, pax, bags) : 1;
   const cur = s.currencies.find((c) => c.code === currency) ?? s.currencies[0];
 
-  const quoteFor = (id: string, n: number): Quote | null => {
-    if (!destination) return null;
-    const q = quote(s, id, destination);
-    return q ? scaleQuote(q, n) : null;
+  /** Price of one vehicle, one way. */
+  const quoteFor = (id: string): Quote | null => (destination ? quote(s, id, destination) : null);
+  const legs = withReturn ? 2 : 1;
+  /** Whole trip in the customer's currency: each vehicle and way is its own booking, rounded on its own. */
+  const fleetPrice = (f: Fleet): number | null => {
+    let sum = 0;
+    for (const [id, n] of Object.entries(f)) {
+      const q = quoteFor(id);
+      if (!q) return null;
+      sum += convert(q.totalEgp, cur) * n * legs;
+    }
+    return sum;
   };
-  const finalQuote = chosenClass ? quoteFor(chosenClass.id, vehicles) : null;
 
-  function missingFields(): string[] {
+  const single = fittingClasses(classes, pax, bags)[0] ?? null;
+  const options = fleetOptions(classes, pax, bags, (id) => quoteFor(id)?.totalEgp ?? null);
+  // Mixed fleets: when no single vehicle fits, or when a mix is the cheapest way.
+  const mixes = (single ? options.slice(0, 1).filter((o) => o.price !== null) : options).filter((o) => isMixed(o.fleet)).slice(0, 2);
+  const suggested: Fleet | null = single ? { [single.id]: 1 } : (options[0]?.fleet ?? null);
+  const fleet = chosenFleet ?? suggested;
+  const cars = fleet ? splitGroup(classes, fleet, pax, bags) : [];
+  const fleetName = (f: Fleet) =>
+    classes
+      .filter((c) => f[c.id])
+      .sort((a, b) => b.seats - a.seats)
+      .map((c) => `${loc(c.name, lang)}${f[c.id] > 1 ? ` × ${f[c.id]}` : ''}`)
+      .join(' + ');
+  const total = fleet ? fleetPrice(fleet) : null;
+  const quotes = cars.flatMap((v) => {
+    const q = quoteFor(v.classId);
+    return q ? [scaleQuote(q, legs)] : [];
+  });
+  const sum = (f: (q: Quote) => number) => quotes.reduce((a, q) => a + f(q), 0);
+
+  const dateLabel = t(pickup ? 'book.arrivalDate' : 'plan.pickupDate');
+  const timeLabel = t(pickup ? 'book.arrivalTime' : 'plan.pickupTime');
+
+  /** What stops the customer from moving on, or null. */
+  function problem(): string | null {
     const m: string[] = [];
     if (step === 0) {
       if (timing === 'later') {
-        if (!flightNo.trim()) m.push(t('book.flightNo'));
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) m.push(t('book.arrivalDate'));
-        if (!/^\d{1,2}:\d{2}$/.test(time)) m.push(t('book.arrivalTime'));
+        if (pickup && !flightNo.trim()) m.push(t('book.flightNo'));
+        if (!date.trim()) m.push(dateLabel);
+        if (!time.trim()) m.push(timeLabel);
+      }
+      if (withReturn) {
+        if (!backDate.trim()) m.push(t('plan.pickupDate'));
+        if (!backTime.trim()) m.push(t('plan.pickupTime'));
       }
       if (!destination || (destination.kind === 'other' && !destination.address)) m.push(t('book.destination'));
     }
@@ -80,44 +122,71 @@ export default function BookScreen() {
       if (!name.trim()) m.push(t('book.name'));
       if (phone.replace(/\D/g, '').length < 8) m.push(t('book.phone'));
     }
-    return m;
+    if (m.length) return t('book.missing', { fields: m.join('، ') });
+    if (step !== 0) return null;
+
+    if (flightNo.trim() && !normalizeFlight(flightNo)) return t('plan.badFlight');
+    const now = Date.now();
+    let start = now;
+    if (timing === 'later') {
+      const iso = cairoToIso(date, time);
+      if (!iso) return t('plan.badTime', { fields: `${date} ${time}` });
+      start = Date.parse(iso);
+      if (start < now) return t('plan.past');
+    }
+    if (withReturn) {
+      if (backFlight.trim() && !normalizeFlight(backFlight)) return t('plan.badFlight');
+      const iso = cairoToIso(backDate, backTime);
+      if (!iso) return t('plan.badTime', { fields: `${backDate} ${backTime}` });
+      if (Date.parse(iso) <= start) return t('plan.returnBefore');
+    }
+    return null;
   }
 
   function next() {
-    const m = missingFields();
-    if (m.length) return notify(t('book.missing', { fields: m.join('، ') }));
+    const p = problem();
+    if (p) return notify(p);
     setMsg('');
     setStep((x) => Math.min(x + 1, STEPS.length - 1));
   }
 
   async function submit() {
-    if (!destination || !chosenClass) return;
+    if (!destination || !cars.length) return;
     setSaving(true);
     try {
-      const pickupAt =
-        timing === 'now' ? new Date().toISOString() : new Date(`${date}T${time.padStart(5, '0')}:00`).toISOString();
-      const b = await store.createBooking({
-        status: finalQuote ? 'searching' : 'quote_pending',
-        timing,
-        direction,
-        pickupAt,
-        flightNo: flightNo.trim().toUpperCase(),
-        terminal,
-        destination,
-        destinationLabel: destinationLabel(s, destination, 'en'),
-        passengers: pax,
-        bags,
-        classId: chosenClass.id,
-        vehicles,
-        quote: finalQuote,
-        currency: cur.code,
-        amountInCurrency: finalQuote ? convert(finalQuote.totalEgp, cur) : null,
-        paymentMethod: method,
-        customerName: name.trim(),
-        customerPhone: phone.trim(),
-        notes: notes.trim(),
+      const parts: NewBooking[] = (withReturn ? (['outbound', 'return'] as const) : (['outbound'] as const)).flatMap((leg) => {
+        const back = leg === 'return';
+        return cars.map((v, i): NewBooking => {
+          const q = quoteFor(v.classId);
+          return {
+            status: q ? 'searching' : 'quote_pending',
+            timing: back ? 'later' : timing,
+            direction: back ? 'dropoff' : direction,
+            pickupAt: back ? cairoToIso(backDate, backTime) : timing === 'now' ? new Date().toISOString() : cairoToIso(date, time),
+            flightNo: normalizeFlight(back ? backFlight : flightNo) ?? '',
+            terminal,
+            destination,
+            destinationLabel: destinationLabel(s, destination, 'en'),
+            passengers: v.passengers,
+            bags: v.bags,
+            classId: v.classId,
+            vehicles: 1,
+            quote: q,
+            currency: cur.code,
+            amountInCurrency: q ? convert(q.totalEgp, cur) : null,
+            paymentMethod: method,
+            customerName: name.trim(),
+            customerPhone: phone.trim(),
+            notes: notes.trim(),
+            signName: signName.trim() || name.trim(),
+            leg,
+            vehicleNo: i + 1,
+            vehiclesInLeg: cars.length,
+          };
+        });
       });
-      router.replace({ pathname: '/booking/[id]', params: { id: b.id } });
+      const [first] = await createTrip(parts);
+      router.replace({ pathname: '/booking/[id]', params: { id: first.id } });
     } catch (e) {
       const err = e as Error & { code?: string };
       notify(err.code === 'NOT_CONNECTED' ? t('common.notConnected') : String(err.message ?? e));
@@ -154,19 +223,20 @@ export default function BookScreen() {
           ) : null}
           {timing === 'later' && (
             <>
-              <Field label={direction === 'dropoff' ? t('ui.departure') : t('book.flightNo')} value={flightNo} onChangeText={setFlightNo} autoCapitalize="characters" placeholder="MS 986" />
-              <Muted>{t('book.flightHint')}</Muted>
+              <Field label={pickup ? t('book.flightNo') : t('plan.returnFlight')} value={flightNo} onChangeText={setFlightNo} autoCapitalize="characters" placeholder="MS 986" />
+              {pickup ? <Muted>{t('book.flightHint')}</Muted> : null}
               <Row style={{ flexWrap: 'nowrap' }}>
                 <View style={{ flex: 1 }}>
-                  <Field label={t('book.arrivalDate')} value={date} onChangeText={setDate} placeholder="2026-12-24" keyboardType="numbers-and-punctuation" />
+                  <Field label={dateLabel} value={date} onChangeText={setDate} placeholder="2026-12-24" keyboardType="numbers-and-punctuation" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field label={t('book.arrivalTime')} value={time} onChangeText={setTime} placeholder="14:30" keyboardType="numbers-and-punctuation" />
+                  <Field label={timeLabel} value={time} onChangeText={setTime} placeholder="14:30" keyboardType="numbers-and-punctuation" />
                 </View>
               </Row>
+              <Muted>{t(pickup ? 'plan.cairoTime' : 'plan.returnHint')}</Muted>
             </>
           )}
-          <Label>{t('book.terminal')}</Label>
+          <Label>{t(pickup ? 'book.terminal' : 'plan.terminalOut')}</Label>
           <Row>
             {s.terminals.map((x) => (
               <Chip key={x} label={x} selected={terminal === x} onPress={() => setTerminal(x)} />
@@ -201,28 +271,77 @@ export default function BookScreen() {
               </>
             )}
           </Option>
+
+          {pickup ? (
+            <>
+              <Row>
+                <Chip label={t('plan.oneWay')} selected={!roundTrip} onPress={() => setRoundTrip(false)} />
+                <Chip label={t('plan.roundTrip')} selected={roundTrip} onPress={() => setRoundTrip(true)} />
+              </Row>
+              <Muted>{t('plan.roundHint')}</Muted>
+            </>
+          ) : null}
+          {withReturn ? (
+            <Card>
+              <Title>{t('plan.wayBack')}</Title>
+              <Row style={{ flexWrap: 'nowrap' }}>
+                <View style={{ flex: 1 }}>
+                  <Field label={t('plan.pickupDate')} value={backDate} onChangeText={setBackDate} placeholder="2026-12-31" keyboardType="numbers-and-punctuation" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field label={t('plan.pickupTime')} value={backTime} onChangeText={setBackTime} placeholder="10:00" keyboardType="numbers-and-punctuation" />
+                </View>
+              </Row>
+              <Muted>{t('plan.returnHint')}</Muted>
+              <Field label={t('plan.returnFlight')} value={backFlight} onChangeText={setBackFlight} autoCapitalize="characters" placeholder="MS 985" />
+            </Card>
+          ) : null}
         </>
       )}
 
       {step === 1 && (
         <>
           <Card>
-            <Stepper label={t('common.passengers')} value={pax} min={1} max={MAX_GROUP} onChange={(n) => { setPax(n); setClassId(null); }} />
-            <Stepper label={t('common.bags')} value={bags} min={0} max={MAX_GROUP * 2} onChange={(n) => { setBags(n); setClassId(null); }} />
+            <Stepper label={t('common.passengers')} value={pax} min={1} max={MAX_GROUP} onChange={(n) => { setPax(n); setChosenFleet(null); }} />
+            <Stepper label={t('common.bags')} value={bags} min={0} max={MAX_GROUP * 2} onChange={(n) => { setBags(n); setChosenFleet(null); }} />
           </Card>
-          {recommended && recommended.seats < pax && <Muted>{t('book.tooBig')}</Muted>}
-          <Title>{t('ui.chooseVehicle')}</Title>
+          {!single && <Muted>{t('book.tooBig')}</Muted>}
+          {mixes.length > 0 && <Title>{t('plan.mixTitle')}</Title>}
+          {mixes.map((o) => {
+            const price = fleetPrice(o.fleet);
+            return (
+              <Option key={fleetName(o.fleet)} selected={!!fleet && sameFleet(fleet, o.fleet)} onPress={() => setChosenFleet(o.fleet)}>
+                <View style={styles.between}>
+                  <Text bold style={{ fontSize: 17, color: colors.greenDeep, flexShrink: 1 }}>{fleetName(o.fleet)}</Text>
+                  {o === options[0] && o.price !== null ? <Text bold style={styles.badge}>{t('plan.cheapest')}</Text> : null}
+                </View>
+                <Row style={{ flexWrap: 'nowrap' }}>
+                  {classes.filter((c) => o.fleet[c.id]).sort((a, b) => b.seats - a.seats).map((c) => (
+                    <Image key={c.id} source={vehicleImage(c)} style={styles.mixImg} resizeMode="cover" />
+                  ))}
+                </Row>
+                <Muted>
+                  {t('plan.fleetFits', { pax: o.seats, bags: classes.reduce((n, c) => n + c.bags * (o.fleet[c.id] ?? 0), 0) })}
+                </Muted>
+                <Text bold style={styles.price}>{price !== null ? money(price, cur) : t('book.priceLater')}</Text>
+                {withReturn ? <Muted>{t('plan.roundTrip')}</Muted> : null}
+              </Option>
+            );
+          })}
+          <Title>{mixes.length ? t('plan.orOne') : t('ui.chooseVehicle')}</Title>
           {classes.map((c) => {
             const n = vehiclesNeeded(c, pax, bags);
-            const q = quoteFor(c.id, n);
-            const isRec = recommended?.id === c.id;
-            const on = chosenClass?.id === c.id;
+            const own: Fleet = { [c.id]: n };
+            const price = fleetPrice(own);
+            const isRec = single?.id === c.id;
+            const on = !!fleet && sameFleet(fleet, own);
+            if (!Number.isFinite(n)) return null; // no luggage room at all
             return (
               <Pressable
                 key={c.id}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                onPress={() => setClassId(c.id)}
+                onPress={() => setChosenFleet(own)}
                 style={[styles.vCard, on && styles.vCardOn]}>
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -238,7 +357,8 @@ export default function BookScreen() {
                     <Muted>{t('ui.bagsUpTo', { count: c.bags })}</Muted>
                   </View>
                   {n > 1 ? <Text style={{ color: colors.danger, fontSize: 13 }}>{t('book.vehiclesNeeded', { count: n })}</Text> : null}
-                  <Text bold style={styles.price}>{q ? money(convert(q.totalEgp, cur), cur) : t('book.priceLater')}</Text>
+                  <Text bold style={styles.price}>{price !== null ? money(price, cur) : t('book.priceLater')}</Text>
+                  {withReturn ? <Muted>{t('plan.roundTrip')}</Muted> : null}
                 </View>
                 <Image source={vehicleImage(c)} style={styles.vImg} resizeMode="cover" />
                 {on ? (
@@ -268,11 +388,17 @@ export default function BookScreen() {
           ))}
           <Field label={t('book.name')} value={name} onChangeText={setName} autoComplete="name" />
           <Field label={t('book.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+44 7700 900123" />
+          {pickup ? (
+            <>
+              <Field label={t('plan.signName')} value={signName} onChangeText={setSignName} placeholder={name || 'Mr. John Smith'} maxLength={40} />
+              <Muted>{t('plan.signHint')}</Muted>
+            </>
+          ) : null}
           <Field label={t('book.notes')} value={notes} onChangeText={setNotes} multiline style={{ minHeight: 80, textAlignVertical: 'top' }} />
         </>
       )}
 
-      {step === 3 && destination && chosenClass && (
+      {step === 3 && destination && fleet && (
         <>
           <Card>
             <Text bold style={{ fontSize: 17 }}>
@@ -280,36 +406,40 @@ export default function BookScreen() {
             </Text>
             <Muted>{t(direction === 'dropoff' ? 'ui.dirDropoff' : 'ui.dirPickup')}</Muted>
             <Muted>
-              {timing === 'now' ? t('book.now') : `${flightNo.toUpperCase()} · ${date} ${time}`} · {terminal}
+              {[...(timing === 'now' ? [t('book.now')] : [normalizeFlight(flightNo), ltr(`${date} ${time}`)]), terminal].filter(Boolean).join(' · ')}
             </Muted>
+            {withReturn ? (
+              <Muted>
+                {t('plan.wayBack')}: {[normalizeFlight(backFlight), ltr(`${backDate} ${backTime}`)].filter(Boolean).join(' · ')}
+              </Muted>
+            ) : null}
             <Muted>
               {pax} {t('common.passengers')} · {bags} {t('common.bags')}
             </Muted>
-            <Text bold>
-              {loc(chosenClass.name, lang)}
-              {vehicles > 1 ? ` × ${vehicles}` : ''}
-            </Text>
+            <Text bold>{fleetName(fleet)}</Text>
+            {withReturn ? <Text bold style={{ color: colors.goldDeep }}>{t('plan.roundTrip')}</Text> : null}
+            {pickup ? <Muted>{t('plan.signName')}: {signName.trim() || name.trim()}</Muted> : null}
           </Card>
 
           <Card>
-            {finalQuote ? (
+            {total !== null && quotes.length ? (
               <>
-                {finalQuote.fixed ? (
+                {quotes[0].fixed ? (
                   <Muted>{t('book.fixed')}</Muted>
                 ) : (
                   <>
-                    <Line label={t('book.breakdownBase')} egp={finalQuote.breakdown.base} />
-                    <Line label={t('book.breakdownDistance')} egp={finalQuote.breakdown.distance} />
-                    {finalQuote.breakdown.minFareTopUp > 0 && <Line label={t('book.breakdownMin')} egp={finalQuote.breakdown.minFareTopUp} />}
-                    {finalQuote.breakdown.tolls > 0 && <Line label={t('book.breakdownTolls')} egp={finalQuote.breakdown.tolls} />}
-                    <Line label={t('book.breakdownParking')} egp={finalQuote.breakdown.parking} />
+                    <Line label={t('book.breakdownBase')} egp={sum((q) => q.breakdown.base)} />
+                    <Line label={t('book.breakdownDistance')} egp={sum((q) => q.breakdown.distance)} />
+                    {sum((q) => q.breakdown.minFareTopUp) > 0 && <Line label={t('book.breakdownMin')} egp={sum((q) => q.breakdown.minFareTopUp)} />}
+                    {sum((q) => q.breakdown.tolls) > 0 && <Line label={t('book.breakdownTolls')} egp={sum((q) => q.breakdown.tolls)} />}
+                    <Line label={t('book.breakdownParking')} egp={sum((q) => q.breakdown.parking)} />
                   </>
                 )}
                 <View style={[styles.between, styles.totalRow]}>
                   <Text bold style={{ fontSize: 18 }}>{t('book.total')}</Text>
-                  <Text bold style={[styles.price, { fontSize: 22 }]}>{money(convert(finalQuote.totalEgp, cur), cur)}</Text>
+                  <Text bold style={[styles.price, { fontSize: 22 }]}>{money(total, cur)}</Text>
                 </View>
-                {cur.code !== 'EGP' && <Muted>{t('book.approxEgp', { amount: Math.ceil(finalQuote.totalEgp).toLocaleString('en-US') })}</Muted>}
+                {cur.code !== 'EGP' && <Muted>{t('book.approxEgp', { amount: Math.ceil(sum((q) => q.totalEgp)).toLocaleString('en-US') })}</Muted>}
               </>
             ) : (
               <>
@@ -319,7 +449,7 @@ export default function BookScreen() {
             )}
             <Muted>{method === 'cash' ? t('book.cash') : s.paymentTestMode ? t('book.onlineTest') : t('book.online')}</Muted>
           </Card>
-          <Muted>{t('book.meetingPoint')}</Muted>
+          <Muted>{t(pickup ? 'book.meetingPoint' : 'plan.pickupAddress')}</Muted>
         </>
       )}
 
@@ -364,6 +494,7 @@ const styles = StyleSheet.create({
     paddingStart: space(4),
   },
   vCardOn: { borderColor: colors.gold, backgroundColor: '#FFF6EF', ...shadow, shadowOpacity: 0.08 },
+  mixImg: { width: 104, height: 62, borderRadius: 12 },
   vMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   vImg: { width: 128, height: 76, borderRadius: 12 },
   check: { position: 'absolute', top: 10, end: 10, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
